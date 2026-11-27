@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>What's for dinner | Room of Requirement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+/* ── Private page: meal randomizer (unlisted, noindex) ───────────── */
+.meal-hero {
+  background: var(--navy);
+  padding: 140px 5% 120px;
+  position: relative;
+  overflow: hidden;
+}
+.meal-hero::after {
+  content: '';
+  position: absolute;
+  width: 560px; height: 560px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(187,113,37,0.14) 0%, transparent 70%);
+  top: -200px; right: -140px;
+  pointer-events: none;
+}
+.meal-hero .hero-inner { max-width: 760px; }
+.meal-hero .hero-headline { font-size: clamp(2.4rem, 5vw, 4rem); margin-bottom: 0.8rem; }
+.meal-hero .hero-sub { margin-bottom: 0; }
+
+.meal-wrap { background: var(--mist) !important; padding: 0 5% 80px; }
+
+.picker {
+  max-width: 760px; margin: -72px auto 0;
+  background: #fff;
+  border: 1px solid var(--silver);
+  border-radius: var(--r-lg);
+  box-shadow: 0 30px 60px -30px rgba(11,25,41,0.35);
+  position: relative; z-index: 2;
+  padding: 2.5rem 2rem 2rem;
+  text-align: center;
+}
+.pick-label {
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--sienna-ink);
+}
+.pick-num {
+  font-family: var(--f-display); font-size: 1.1rem; font-weight: 500; color: var(--slate-light);
+  margin-top: 1.4rem; min-height: 1.4em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.pick-name {
+  font-family: var(--f-display);
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-weight: 600; line-height: 1.12; color: var(--navy);
+  min-height: 2.3em;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0.2rem 0 0.4rem;
+}
+.pick-name.rolling { color: var(--slate-light); }
+.pick-detail {
+  font-size: 0.95rem; font-weight: 300; line-height: 1.6; color: var(--slate);
+  max-width: 52ch; margin: 0 auto; min-height: 1.6em;
+}
+
+.pick-actions { display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 2rem; }
+.btn {
+  font-family: var(--f-body); font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  padding: 0.95rem 2rem; border-radius: var(--r); cursor: pointer;
+  transition: background var(--transition), transform var(--transition), border-color var(--transition), color var(--transition);
+}
+.btn-spin { color: var(--navy); background: var(--sienna); border: 1px solid var(--sienna); }
+.btn-spin:hover { background: var(--sienna-glow); border-color: var(--sienna-glow); transform: translateY(-2px); }
+.btn-line { color: var(--navy); background: #fff; border: 1px solid var(--silver); }
+.btn-line:hover { border-color: var(--sienna); color: var(--sienna-ink); }
+.btn:focus-visible, .meal-item:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:disabled { opacity: 0.6; cursor: default; transform: none; }
+
+.recent { margin-top: 1.75rem; font-size: 0.8rem; color: var(--slate); min-height: 1.2em; }
+.recent strong { font-weight: 500; color: var(--navy); }
+
+/* Week plan */
+.week { max-width: 760px; margin: 1.5rem auto 0; }
+.week[hidden] { display: none; }
+.week-box { background: #fff; border: 1px solid var(--silver); border-radius: var(--r-lg); padding: 1.5rem 1.75rem; }
+.box-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.8rem; }
+.box-head h2 { font-family: var(--f-display); font-size: 1.6rem; font-weight: 600; color: var(--navy); }
+.week ol { list-style: none; }
+.week li { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.75rem; padding: 0.7rem 0; border-top: 1px solid #E6EDF4; font-size: 0.95rem; color: var(--navy); line-height: 1.45; }
+.week li:first-child { border-top: none; }
+.week .day { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sienna-ink); padding-top: 0.2rem; }
+.week .sub { display: block; font-size: 0.82rem; color: var(--slate); font-weight: 300; }
+
+/* Full list */
+.menu { max-width: 760px; margin: 1.5rem auto 0; }
+.menu-box { background: #fff; border: 1px solid var(--silver); border-radius: var(--r-lg); padding: 1.5rem 1.75rem; }
+.menu-note { font-size: 0.85rem; color: var(--slate); line-height: 1.6; margin-bottom: 1rem; }
+.link-btn { font-family: var(--f-body); font-size: 0.8rem; font-weight: 500; color: var(--sienna-ink); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+.meal-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 1.5rem; }
+.meal-item {
+  display: grid; grid-template-columns: 2rem 1fr; gap: 0.5rem; width: 100%;
+  text-align: left; font-family: var(--f-body); font-size: 0.9rem; line-height: 1.4; color: var(--navy);
+  background: none; border: none; border-top: 1px solid #E6EDF4; padding: 0.65rem 0; cursor: pointer;
+}
+.meal-item .n { color: var(--slate-light); font-variant-numeric: tabular-nums; }
+.meal-item .sub { display: block; font-size: 0.78rem; color: var(--slate); font-weight: 300; }
+.meal-item[aria-pressed="false"] .t { text-decoration: line-through; color: var(--slate-light); }
+.meal-item[aria-pressed="false"] .sub { color: var(--slate-light); }
+.meal-item.hit { background: #FBF6F0; }
+
+@media (max-width: 640px) {
+  .meal-hero { padding: 120px 5% 110px; }
+  .picker { padding: 2rem 1.25rem 1.5rem; }
+  .meal-list { grid-template-columns: 1fr; }
+  .week-box, .menu-box { padding: 1.25rem; }
+  .btn { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-eyebrow, .hero-headline, .hero-sub { animation: none !important; opacity: 1 !important; }
+}
+</style>
+</head>
+<body>
+
+<nav aria-label="Main">
+  <a class="nav-logo" href="index.html">
+    <svg width="30" height="41" viewBox="0 0 60 82" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="0" y="22" width="60" height="60" fill="#1B3A6B"/>
+      <path d="M0,22 Q0,0 30,0 Q60,0 60,22 Z" fill="#1B3A6B"/>
+      <rect x="7" y="28" width="46" height="48" rx="2" fill="#BB7125"/>
+      <path d="M7,28 Q7,10 30,10 Q53,10 53,28 Z" fill="#EEB480"/>
+      <circle cx="42" cy="56" r="3" fill="#EBD3A2"/>
+      <line x1="7" y1="50" x2="53" y2="50" stroke="#EEB480" stroke-width="0.5" opacity="0.4"/>
+    </svg>
+    <span class="nav-logo-text">Room <span class="of">of</span> Requirement</span>
+  </a>
+</nav>
+
+<header class="meal-hero">
+  <div class="hero-inner">
+    <p class="hero-eyebrow">Private</p>
+    <h1 class="hero-headline">What’s for dinner?</h1>
+    <p class="hero-sub">One tap picks a meal from the list. It won’t repeat anything from your last five picks.</p>
+  </div>
+</header>
+
+<main class="meal-wrap">
+  <section class="picker" aria-label="Meal randomizer" style="padding-left:2rem;padding-right:2rem">
+    <p class="pick-label">Tonight</p>
+    <p class="pick-num" id="pickNum"></p>
+    <p class="pick-name" id="pickName" aria-live="polite">Tap to pick</p>
+    <p class="pick-detail" id="pickDetail"></p>
+    <div class="pick-actions">
+      <button class="btn btn-spin" id="spin">Pick a meal</button>
+      <button class="btn btn-line" id="weekBtn">Plan the week</button>
+    </div>
+    <p class="recent" id="recent"></p>
+  </section>
+
+  <section class="week" id="week" hidden aria-label="Seven-day plan" style="padding:0;background:none">
+    <div class="week-box">
+      <div class="box-head"><h2>This week</h2><button class="link-btn" id="reweek">Shuffle again</button></div>
+      <ol id="weekList"></ol>
+    </div>
+  </section>
+
+  <section class="menu" aria-label="All meals" style="padding:0;background:none">
+    <div class="menu-box">
+      <div class="box-head"><h2 style="font-family:var(--f-display);font-size:1.6rem;font-weight:600">The list</h2><button class="link-btn" id="resetAll">Include all</button></div>
+      <p class="menu-note">Tap a meal to leave it out of the draw for now, say when an ingredient’s missing. Tap again to bring it back.</p>
+      <ul class="meal-list" id="mealList"></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="footer-logo">
+    <svg width="20" height="27" viewBox="0 0 60 82" fill="none" aria-hidden="true">
+      <rect x="0" y="22" width="60" height="60" fill="#1B3A6B"/>
+      <path d="M0,22 Q0,0 30,0 Q60,0 60,22 Z" fill="#1B3A6B"/>
+      <rect x="7" y="28" width="46" height="48" rx="2" fill="#BB7125"/>
+      <path d="M7,28 Q7,10 30,10 Q53,10 53,28 Z" fill="#EEB480"/>
+    </svg>
+    <span class="footer-logo-text">Room <span class="of">of</span> Requirement</span>
+  </div>
+  <p class="footer-copy">© 2026 Room of Requirement</p>
+</footer>
+
+<script>
+(() => {
+  const MEALS = [
+    'Tacos / Quesadilla',
+    'Pav Bhaji',
+    'Vada Pav',
+    'Idli / Dosa',
+    'Thai Curry / Rice',
+    'Khow Suey',
+    'Spaghetti / Pasta',
+    'Pizza',
+    'Chinese Noodles',
+    'Aloo Paratha',
+    'Chole Bhature',
+    'Pani Puri',
+    'Pulao',
+    'Ragda Pattice',
+    'Bajri Roti',
+    'Dhaan Shaak',
+    'Mediterranean',
+    'Bhel / Sev Puri / Dahi Puri',
+    'Mexican Bowl',
+    'Frankie',
+    'Lasagne',
+    'Vegetable Bajra Pancakes',
+    'Sticky Tofu and Broccoli Bowl',
+    'Stuffed Pesto Cottage Cheese Steak – Marinara and Herbed Quinoa',
+    'Fajita Paneer Bowl – Avocado Crema',
+    'Moong Dal Falafel – Jowar Pita Pockets',
+    'Smashed Chickpea Avocado Wraps',
+    'Black Bean Patties – Coleslaw',
+    'Lebanese Mezze Platter – Beiruti Hummus, Babaganoush, Muhammara, Pita',
+    'Falafel Pita – Classic Falafel, Tahini, Toum, Tabbouleh',
+    'Paneer Shawarma Plate – Beetroot Pilaf with Paneer Shawarma, Fattoush, Tzatziki, Harissa',
+    'Bibimbap + Sundubu Jjigae – with Kimchi',
+    'Dubu Jorim + Japchae + Steamed Rice',
+    'Tteokbokki + Yachaejeon (Korean Pancake)',
+  ].map((s, i) => {
+    const [t, d] = s.split(' – ');
+    return { i, t, d: d || '' };
+  });
+
+  const RECENT_MAX = 5;
+  const KEY = 'ror-meals-v1';
+
+  // Light per-browser memory: recent picks and left-out meals
+  let state = { recent: [], off: [] };
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) state = { recent: s.recent || [], off: s.off || [] }; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const rand = n => {
+    if (window.crypto && crypto.getRandomValues) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+    return Math.floor(Math.random() * n);
+  };
+  const pool = () => MEALS.filter(m => !state.off.includes(m.i));
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function choose() {
+    const p = pool();
+    if (!p.length) return null;
+    const fresh = p.filter(m => !state.recent.includes(m.i));
+    const from = fresh.length ? fresh : p;
+    return from[rand(from.length)];
+  }
+
+  function show(m) {
+    $('pickNum').textContent = m ? '#' + (m.i + 1) : '';
+    $('pickName').textContent = m ? m.t : 'Nothing left in the draw';
+    $('pickDetail').textContent = m ? m.d : 'Tap “Include all” below to bring meals back.';
+    document.querySelectorAll('.meal-item').forEach(b => b.classList.toggle('hit', m && +b.dataset.i === m.i));
+  }
+
+  function renderRecent() {
+    const names = state.recent.slice(1).map(i => MEALS[i].t);
+    $('recent').innerHTML = names.length ? 'Recently: <strong>' + names.map(esc).join('</strong>, <strong>') + '</strong>' : '';
+  }
+
+  function spin() {
+    const final = choose();
+    const btn = $('spin');
+    if (!final) { show(null); return; }
+    const commit = () => {
+      $('pickName').classList.remove('rolling');
+      show(final);
+      state.recent = [final.i, ...state.recent.filter(i => i !== final.i)].slice(0, RECENT_MAX);
+      save(); renderRecent();
+      btn.disabled = false; btn.textContent = 'Pick again';
+    };
+    if (reduced) return commit();
+    btn.disabled = true;
+    $('pickName').classList.add('rolling');
+    const p = pool();
+    let n = 0;
+    const steps = 14;
+    (function tick() {
+      if (n++ >= steps) return commit();
+      const m = p[rand(p.length)];
+      $('pickNum').textContent = '#' + (m.i + 1);
+      $('pickName').textContent = m.t;
+      $('pickDetail').textContent = '';
+      setTimeout(tick, 40 + n * 9);
+    })();
+  }
+
+  const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  function planWeek() {
+    const p = pool().slice();
+    // Fisher–Yates shuffle, then take seven
+    for (let i = p.length - 1; i > 0; i--) { const j = rand(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+    const picks = p.slice(0, 7);
+    $('weekList').innerHTML = picks.length
+      ? picks.map((m, k) => `<li><span class="day">${DAYS[k]}</span><span>${esc(m.t)}${m.d ? `<span class="sub">${esc(m.d)}</span>` : ''}</span></li>`).join('')
+      : '<li><span class="day">–</span><span>Nothing left in the draw.</span></li>';
+    $('week').hidden = false;
+  }
+
+  function renderList() {
+    $('mealList').innerHTML = MEALS.map(m => `<li><button class="meal-item" data-i="${m.i}" aria-pressed="${!state.off.includes(m.i)}"><span class="n">${m.i + 1}</span><span><span class="t">${esc(m.t)}</span>${m.d ? `<span class="sub">${esc(m.d)}</span>` : ''}</span></button></li>`).join('');
+  }
+
+  $('mealList').addEventListener('click', e => {
+    const b = e.target.closest('.meal-item'); if (!b) return;
+    const i = +b.dataset.i;
+    state.off = state.off.includes(i) ? state.off.filter(x => x !== i) : [...state.off, i];
+    b.setAttribute('aria-pressed', !state.off.includes(i));
+    save();
+  });
+  $('resetAll').addEventListener('click', () => { state.off = []; save(); renderList(); });
+  $('spin').addEventListener('click', spin);
+  $('weekBtn').addEventListener('click', () => { planWeek(); $('week').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' }); });
+  $('reweek').addEventListener('click', planWeek);
+
+  renderList();
+  renderRecent();
+})();
+</script>
+</body>
+</html>
