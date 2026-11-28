@@ -142,7 +142,7 @@
   <div class="hero-inner">
     <p class="hero-eyebrow">Private</p>
     <h1 class="hero-headline">What’s for dinner?</h1>
-    <p class="hero-sub">One tap picks a meal from the list. It won’t repeat anything from your last five picks.</p>
+    <p class="hero-sub">One tap picks a meal from the list. It won’t repeat anything from your last ten picks.</p>
   </div>
 </header>
 
@@ -230,7 +230,7 @@
     return { i, t, d: d || '' };
   });
 
-  const RECENT_MAX = 5;
+  const RECENT_MAX = 10;
   const KEY = 'ror-meals-v1';
 
   // Light per-browser memory: recent picks and left-out meals
