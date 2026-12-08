@@ -403,7 +403,11 @@ async function loadQuotes() {
     quotes = d.quotes || {}; fx = d.fx; quotesAt = new Date(d.at);
     const missing = state.holdings.filter((h) => h.qty > 0 && !quotes[keyOf(h)] && !h.manualPrice).map((h) => h.ticker);
     const banner = $('banner');
-    banner.textContent = missing.length ? `No live price for ${missing.join(', ')}. Tap the row to add a manual price.` : !fx && state.holdings.some((h) => MARKET(h.exchange) === 'US') ? 'No USD/INR rate right now, so US holdings are left out of the rupee totals.' : '';
+    const priced = Object.values(quotes).filter(Boolean).length;
+    const why = (d.diag || []).length ? ` (price feed said: ${d.diag[0]})` : '';
+    banner.textContent = keys.length && !priced ? `Live prices didn't load${why}. Try Refresh in a minute; rows can also take a manual price.`
+      : missing.length ? `No live price for ${missing.join(', ')}. Tap the row to add a manual price.`
+      : !fx && state.holdings.some((h) => MARKET(h.exchange) === 'US') ? 'No USD/INR rate right now, so US holdings are left out of the rupee totals.' : '';
     banner.classList.toggle('on', Boolean(banner.textContent));
     $('stamp').textContent = 'Prices at ' + quotesAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
   } catch (e) {
@@ -510,7 +514,7 @@ function renderHoldings(t) {
       <td class="num">${r.price != null ? CUR(r.exchange) + nat2(r.exchange).format(r.price) + (r.manualPrice ? '*' : '') : '<span class="muted">no price</span>'}</td>
       <td class="num ${tone(r.dayPct)}">${r.dayPct != null ? pct(r.dayPct) : '—'}</td>
       <td class="num">${r.value != null ? rs(r.value) : '—'}</td>
-      <td class="num hide-sm"><span class="wbar"><i style="width:${((r.weight || 0) / maxW) * 48}px"></i>${r.weight != null ? r.weight.toFixed(1) + '%' : '—'}</span></td>
+      <td class="num hide-sm">${r.weight != null ? `<span class="wbar"><i style="width:${(r.weight / maxW) * 48}px"></i>${r.weight.toFixed(1)}%</span>` : '—'}</td>
       <td class="num ${tone(r.pl)}">${r.pl != null ? srs(r.pl) : '—'}</td>
       <td class="num ${tone(r.plPct)}">${r.plPct != null ? pct(r.plPct) : '—'}</td>
     </tr>`).join('') : `<tr><td colspan="9" class="nodata">${state.holdings.length ? 'Nothing matches.' : 'No holdings yet. Import your backup file below, or add a stock.'}</td></tr>`;
