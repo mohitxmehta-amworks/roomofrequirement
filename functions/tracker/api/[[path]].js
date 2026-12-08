@@ -229,6 +229,15 @@ async function getQuotes(env, keys, { withNames = false } = {}) {
   }
   await Promise.all(missing.filter((s) => bySym[s]).map((s) => cachePut(s, bySym[s])));
   for (const k of keys) result[k] = symOf[k] ? bySym[symOf[k]] || null : null;
+  // Some Indian stocks trade only on BSE: try that listing for NSE keys with no price.
+  const noPrice = keys.filter((k) => k.startsWith("NSE:") && !result[k]);
+  if (noPrice.length && !withNames) {
+    const alt = Object.fromEntries(noPrice.map((k) => [k, yahooSymbol("BSE:" + k.slice(4))]));
+    const vals = Object.values(alt);
+    const got = {};
+    for (let i = 0; i < vals.length; i += SPARK_BATCH) Object.assign(got, await sparkBatch(vals.slice(i, i + SPARK_BATCH), diag));
+    for (const k of noPrice) if (got[alt[k]]) { result[k] = got[alt[k]]; await cachePut(symOf[k], got[alt[k]]); }
+  }
   return { result, diag };
 }
 
