@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Portfolio | Room of Requirement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Room of Requirement brand: navy + raw sienna, Cormorant for figures, DM Sans for text */
+:root{
+  --navy:#0B1929;--navy-mid:#132540;--blue:#1B3A6B;--slate:#4A6080;--slate-light:#7A95B0;
+  --silver:#C8D6E5;--line:#DFE7F0;--mist:#EEF3F8;--white:#F8FAFB;--card:#fff;
+  --accent:#2468CC;--sienna:#BB7125;--sienna-ink:#94561A;--sienna-glow:#CC8444;
+  --up:#1E7A4C;--up-bg:#E6F3EC;--down:#B3261E;--down-bg:#FBEAE8;
+  --r-sm:6px;--r:10px;--r-lg:16px;
+  --f-display:'Cormorant',Georgia,serif;--f-body:'DM Sans',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{color-scheme:light}
+body{font:15px/1.5 var(--f-body);background:var(--white);color:var(--navy);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* top bar + hero */
+.top{background:var(--navy);color:#fff;position:relative;overflow:hidden}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font:600 22px/1 var(--f-display);letter-spacing:.01em}
+.brand span{font-size:13px;color:var(--sienna-glow);font-weight:500}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.stamp{font-size:13px;color:var(--slate-light)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:var(--r);border:1px solid var(--silver);background:var(--card);color:var(--navy);font-weight:500;font-size:14px;cursor:pointer;text-decoration:none;transition:background .2s,border-color .2s}
+.btn:hover{border-color:var(--slate-light);background:var(--mist)}
+.btn:focus-visible,.seg button:focus-visible,th button:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--blue)}
+.btn.ghost{background:transparent;border-color:rgba(255,255,255,.22);color:#fff}
+.btn.ghost:hover{background:rgba(255,255,255,.08)}
+.btn.danger{color:var(--down);border-color:#E8B4AF}
+.btn[disabled]{opacity:.5;cursor:default}
+
+.hero{position:relative;padding:28px 0 92px}
+.hero::after{content:'';position:absolute;width:620px;height:620px;border-radius:50%;background:radial-gradient(circle,rgba(36,104,204,.18) 0%,transparent 70%);top:-260px;right:-180px;pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;position:relative;z-index:1}
+.eyebrow{font-size:13px;color:var(--slate-light);margin-bottom:6px}
+.total{font:600 clamp(44px,7vw,76px)/1 var(--f-display);letter-spacing:-.01em}
+.sub{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:14px;font-size:15px;color:#DCE6F2}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:14px}
+.pill .up{color:#7FD3A5}.pill .down{color:#F2A29B}
+.split{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:var(--r-lg);padding:18px 20px}
+.split h2{font-size:13px;font-weight:500;color:var(--slate-light);margin-bottom:12px}
+.splitbar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.1);margin-bottom:14px}
+.splitbar i{display:block;height:100%}
+.legend{display:grid;gap:8px}
+.legend div{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.legend s{width:10px;height:10px;border-radius:3px;text-decoration:none}
+.legend small{color:var(--slate-light);font-size:13px;margin-left:6px}
+.fx{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:var(--slate-light);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* cards */
+main{padding-bottom:64px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;box-shadow:0 1px 2px rgba(11,25,41,.04)}
+.card-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card h2{font:600 26px/1.1 var(--f-display)}
+.card .note{font-size:13px;color:var(--slate);margin-top:4px}
+.lift{margin-top:-64px;position:relative;z-index:2;box-shadow:0 30px 60px -36px rgba(11,25,41,.45)}
+.stack{display:grid;gap:24px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px;align-items:start}
+.banner{display:none;margin-top:16px;padding:12px 16px;border-radius:var(--r);background:#FBF1E6;border:1px solid #EBC9A3;color:var(--sienna-ink);font-size:14px}
+.banner.on{display:block}
+
+/* segmented controls */
+.seg{display:inline-flex;background:var(--mist);border-radius:var(--r);padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--slate);cursor:pointer;min-height:34px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--navy);box-shadow:0 1px 3px rgba(11,25,41,.12)}
+
+/* chart */
+.fig{position:relative;height:280px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--navy);color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.35;white-space:nowrap;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s}
+.tip b{font-weight:600}
+.empty{display:grid;place-items:center;text-align:center;color:var(--slate);font-size:14px;height:100%;padding:16px}
+.keys{display:flex;gap:16px;font-size:13px;color:var(--slate)}
+.keys span::before{content:'';display:inline-block;width:16px;height:0;border-top:2px solid var(--navy);vertical-align:middle;margin-right:6px}
+.keys span.inv::before{border-top:2px dashed var(--slate-light)}
+
+/* bars */
+.rows{display:grid;gap:10px}
+.brow{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
+.brow .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:14px;border-radius:4px;background:var(--mist);display:flex;overflow:hidden}
+.track i{display:block;height:100%}
+.brow .val{text-align:right}
+.brow .val small{color:var(--slate);margin-left:6px}
+.mkeys{display:flex;gap:14px;font-size:13px;color:var(--slate);margin-top:14px}
+.mkeys s{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.movers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:20px}
+.movers h3{font-size:13px;font-weight:500;color:var(--slate);margin-bottom:8px}
+.mv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mv:last-child{border-bottom:0}
+.mv small{display:block;color:var(--slate);font-size:12px}
+
+/* tables */
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+@media (min-width:761px){.card-h>.tools{flex-shrink:0}}
+.search{min-height:40px;padding:0 12px;border:1px solid var(--silver);border-radius:var(--r);width:min(220px,100%);font-size:16px;background:var(--card)}
+.search:focus{outline:2px solid var(--accent);outline-offset:1px}
+.tw{overflow-x:auto;margin:0 -24px;padding:0 24px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;font-weight:500;color:var(--slate);position:sticky;top:0;background:var(--card)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+th button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 0}
+th button[data-dir]::after{content:attr(data-dir);margin-left:4px;color:var(--navy)}
+tbody tr[tabindex]{cursor:pointer;transition:background .15s}
+tbody tr[tabindex]:hover{background:var(--mist)}
+td .nm{font-weight:500;display:block;max-width:22ch;overflow:hidden;text-overflow:ellipsis}
+td .tk{font-size:12px;color:var(--slate)}
+.flag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
+.flag.IN{background:var(--mist);color:var(--blue)}.flag.US{background:#FBF1E6;color:var(--sienna-ink)}
+.wbar{display:inline-flex;align-items:center;gap:8px}
+.wbar i{display:inline-block;height:6px;border-radius:3px;background:var(--slate-light);min-width:2px}
+tfoot td{font-weight:600;border-bottom:0;border-top:2px solid var(--line)}
+.muted{color:var(--slate)}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--mist);color:var(--slate)}
+.chip.paused{background:#FBF1E6;color:var(--sienna-ink)}
+.nodata{padding:28px 0;text-align:center;color:var(--slate);font-size:14px}
+
+/* dialogs */
+dialog{margin:auto;border:0;border-radius:var(--r-lg);padding:0;width:min(480px,calc(100vw - 24px));box-shadow:0 40px 80px -30px rgba(11,25,41,.55);color:var(--navy)}
+dialog::backdrop{background:rgba(11,25,41,.5)}
+dialog form{padding:24px;display:grid;gap:14px}
+dialog h3{font:600 26px/1.1 var(--f-display)}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fields .full{grid-column:1/-1}
+label.f{display:grid;gap:5px;font-size:13px;font-weight:500}
+label.f input,label.f select{min-height:44px;padding:0 12px;border:1px solid var(--silver);border-radius:var(--r);background:#fff;font-size:16px}
+label.f input:focus,label.f select:focus{outline:2px solid var(--accent);outline-offset:1px}
+label.f small{font-weight:400;color:var(--slate)}
+.check{display:flex;gap:8px;align-items:center;font-size:14px}
+.check input{width:18px;height:18px}
+.dlg-actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+.dlg-actions div{display:flex;gap:10px;margin-left:auto}
+.msg{font-size:13px;color:var(--down);min-height:1em}
+.preview{background:var(--mist);border-radius:var(--r);padding:12px 14px;font-size:14px;max-height:220px;overflow:auto}
+.preview li{margin-left:18px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:10px 16px;border-radius:var(--r);font-size:14px;opacity:0;transition:opacity .2s,transform .2s;z-index:50;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.foot{color:var(--slate);font-size:13px;line-height:1.6}
+
+@media (max-width:760px){
+  .hero-grid{grid-template-columns:1fr}
+  .hero{padding-bottom:84px}
+  .card{padding:18px}
+  .tw{margin:0 -18px;padding:0 18px}
+  .fig{height:220px}
+  .brow{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto}
+  .hide-sm{display:none}
+  .fields{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand"><b>Room of Requirement</b><span>Portfolio</span></div>
+      <div class="actions">
+        <span class="stamp" id="stamp">Loading prices…</span>
+        <button class="btn ghost" id="refresh" type="button">Refresh</button>
+        <a class="btn ghost" href="/tracker/logout">Sign out</a>
+      </div>
+    </div>
+    <section class="hero" aria-labelledby="total-label">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow" id="total-label">Total portfolio, India and US, in rupees</p>
+          <div class="total num" id="total">—</div>
+          <div class="sub">
+            <span id="gain">—</span>
+            <span class="pill">Today <b id="today" class="num">—</b></span>
+          </div>
+        </div>
+        <div class="split">
+          <h2>Where it's held</h2>
+          <div class="splitbar" id="splitbar" role="img" aria-label="India and US share of the portfolio"></div>
+          <div class="legend" id="legend"></div>
+          <div class="fx"><span id="invested">Invested —</span><span id="fxline">USD/INR —</span></div>
+        </div>
+      </div>
+      <div class="banner" id="banner" role="status"></div>
+    </section>
+  </div>
+</div>
+
+<main class="wrap stack">
+  <section class="card lift" id="history" aria-labelledby="history-h">
+    <div class="card-h">
+      <div>
+        <h2 id="history-h">Value over time</h2>
+        <p class="note">One point is saved each day you open this page.</p>
+      </div>
+      <div class="tools">
+        <div class="keys"><span>Value</span><span class="inv">Invested</span></div>
+        <div class="seg" id="range" role="group" aria-label="Time range">
+          <button type="button" data-r="30" aria-pressed="false">1M</button>
+          <button type="button" data-r="90" aria-pressed="false">3M</button>
+          <button type="button" data-r="365" aria-pressed="false">1Y</button>
+          <button type="button" data-r="0" aria-pressed="true">All</button>
+        </div>
+      </div>
+    </div>
+    <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Portfolio value and amount invested over time"></svg><div class="tip" id="tip"></div></div>
+  </section>
+
+  <div class="two">
+    <section class="card" id="sectors" aria-labelledby="sectors-h">
+      <div class="card-h"><div><h2 id="sectors-h">Where the money sits</h2><p class="note">Share of the whole portfolio by sector</p></div></div>
+      <div class="rows" id="sector-rows"></div>
+      <div class="mkeys"><span><s style="background:var(--navy)"></s>India</span><span><s style="background:var(--sienna)"></s>US</span></div>
+    </section>
+    <section class="card" id="moversCard" aria-labelledby="movers-h">
+      <div class="card-h"><div><h2 id="movers-h">Biggest gains and losses</h2><p class="note">Unrealised, in rupees</p></div></div>
+      <div class="movers">
+        <div><h3>Gaining most</h3><div id="winners"></div></div>
+        <div><h3>Losing most</h3><div id="losers"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="holdings" aria-labelledby="holdings-h">
+    <div class="card-h">
+      <div><h2 id="holdings-h">Holdings</h2><p class="note" id="hold-note">Tap a row to edit it.</p></div>
+      <div class="tools">
+        <div class="seg" id="market" role="group" aria-label="Market">
+          <button type="button" data-m="All" aria-pressed="true">All</button>
+          <button type="button" data-m="India" aria-pressed="false">India</button>
+          <button type="button" data-m="US" aria-pressed="false">US</button>
+        </div>
+        <input class="search" id="q" type="search" placeholder="Search" aria-label="Search holdings">
+        <button class="btn primary" type="button" id="add-holding">Add stock</button>
+      </div>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr id="hold-head">
+          <th><button type="button" data-k="name">Stock</button></th>
+          <th class="hide-sm"><button type="button" data-k="qty">Qty</button></th>
+          <th class="hide-sm"><button type="button" data-k="avgCost">Avg cost</button></th>
+          <th><button type="button" data-k="price">Last</button></th>
+          <th><button type="button" data-k="dayPct">Day</button></th>
+          <th><button type="button" data-k="value">Value ₹</button></th>
+          <th class="hide-sm"><button type="button" data-k="weight">Weight</button></th>
+          <th><button type="button" data-k="pl">Gain ₹</button></th>
+          <th><button type="button" data-k="plPct">Gain %</button></th>
+        </tr></thead>
+        <tbody id="hold-body"></tbody>
+        <tfoot id="hold-foot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <div class="two">
+    <section class="card" id="sips" aria-labelledby="sips-h">
+      <div class="card-h">
+        <div><h2 id="sips-h">SIPs</h2><p class="note" id="sip-note">—</p></div>
+        <button class="btn" type="button" id="add-sip">Add SIP</button>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Stock</th><th>Every</th><th class="hide-sm">Qty</th><th>Next</th><th>Per month ₹</th></tr></thead>
+          <tbody id="sip-body"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" id="watch" aria-labelledby="watch-h">
+      <div class="card-h">
+        <div><h2 id="watch-h">Watchlist</h2><p class="note">Stocks you're tracking but don't own.</p></div>
+        <button class="btn" type="button" id="add-watch">Add</button>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Stock</th><th>Last</th><th>Day</th><th class="hide-sm">Note</th></tr></thead>
+          <tbody id="watch-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="data" aria-labelledby="data-h">
+    <div class="card-h"><div><h2 id="data-h">Your data</h2><p class="note">Stored privately on your Cloudflare account, never in the website's code.</p></div></div>
+    <div class="tools">
+      <button class="btn" type="button" id="imp-csv">Update India holdings from broker CSV</button>
+      <button class="btn" type="button" id="imp-json">Import backup file</button>
+      <button class="btn" type="button" id="exp-json">Download backup</button>
+      <input type="file" id="file" accept=".csv,.json,text/csv,application/json" hidden>
+    </div>
+    <p class="foot" style="margin-top:14px">Prices are from Yahoo Finance, refreshed every couple of minutes, and may lag. US holdings are converted at today's USD/INR, so their rupee gain includes currency moves. Weekly SIPs are counted as 52/12 instalments a month.</p>
+  </section>
+</main>
+
+<dialog id="dlg-stock"><form method="dialog" id="f-stock">
+  <h3 id="ds-title">Edit</h3>
+  <div class="fields">
+    <label class="f">Exchange<select name="exchange" id="ds-ex"><option>NSE</option><option>BSE</option><option>NASDAQ</option><option>NYSE</option></select></label>
+    <label class="f">Ticker<input name="ticker" id="ds-tk" autocomplete="off" required></label>
+    <label class="f full">Name<input name="name" id="ds-name" placeholder="Filled in from the price feed"></label>
+    <label class="f">Sector<input name="sector" id="ds-sector" list="sector-list" placeholder="e.g. Banks &amp; financials"></label>
+    <label class="f">List<select name="list" id="ds-list"><option value="holdings">Holdings</option><option value="watchlist">Watchlist</option></select></label>
+    <label class="f">Quantity<input name="qty" id="ds-qty" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Avg cost <small id="ds-cur">(₹)</small></span><input name="avgCost" id="ds-avg" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Manual price <small>(if the feed fails)</small></span><input name="manualPrice" id="ds-man" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f">Note<input name="note" id="ds-note" maxlength="200"></label>
+  </div>
+  <p class="msg" id="ds-msg" role="alert"></p>
+  <div class="dlg-actions">
+    <button class="btn danger" type="button" id="ds-remove">Remove</button>
+    <div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" id="ds-save">Save</button></div>
+  </div>
+</form></dialog>
+<datalist id="sector-list"></datalist>
+
+<dialog id="dlg-sip"><form method="dialog" id="f-sip">
+  <h3 id="dp-title">SIP</h3>
+  <div class="fields">
+    <label class="f full">Stock<select name="stock" id="dp-stock"></select></label>
+    <label class="f">Quantity each time<input name="qty" id="dp-qty" type="number" min="0" step="any" required></label>
+    <label class="f">Every<select name="frequency" id="dp-freq"><option>Weekly</option><option>Monthly</option></select></label>
+    <label class="f">Next date<input name="nextDate" id="dp-next" type="date"></label>
+    <label class="check full"><input type="checkbox" id="dp-paused"> Paused</label>
+  </div>
+  <div class="dlg-actions">
+    <button class="btn danger" type="button" id="dp-remove">Remove</button>
+    <div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </div>
+</form></dialog>
+
+<dialog id="dlg-import"><form method="dialog" id="f-import">
+  <h3 id="di-title">Import</h3>
+  <div class="preview" id="di-body"></div>
+  <div class="dlg-actions"><div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Apply</button></div></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+// ---------- state ----------
+const API = '/tracker/api';
+let state = { holdings: [], sips: [], watchlist: [] };
+let history = [];
+let exchanges = {};
+let quotes = {}, fx = null, quotesAt = null;
+let range = 0, market = 'All', query = '', sort = { k: 'value', dir: -1 };
+const $ = (id) => document.getElementById(id);
+const MARKET = (ex) => (ex === 'NSE' || ex === 'BSE' ? 'India' : 'US');
+const CUR = (ex) => (MARKET(ex) === 'India' ? '₹' : '$');
+const COLORS = { India: 'var(--navy)', US: 'var(--sienna)' };
+
+// ---------- formatting ----------
+const inr0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+const nat2 = (ex) => new Intl.NumberFormat(MARKET(ex) === 'India' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rs = (v) => '₹' + inr0.format(Math.round(Math.abs(v)));
+const srs = (v) => (v < 0 ? '−' : '+') + rs(v);
+const pct = (v) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%';
+const compact = (v) => { const a = Math.abs(v); return a >= 1e7 ? '₹' + (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? '₹' + (a / 1e5).toFixed(2) + ' L' : rs(a); };
+const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const istDate = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+const keyOf = (s) => `${s.exchange}:${s.ticker}`;
+const toast = (t) => { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); };
+
+// ---------- network ----------
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opts });
+  if (r.status === 401) { location.href = '/tracker/'; throw new Error('signed out'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+let saveTimer;
+function save(msg = 'Saved') {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { const d = await api('/state', { method: 'PUT', body: JSON.stringify(state) }); state = d.state; toast(msg); render(); }
+    catch (e) { toast('Could not save: ' + e.message); }
+  }, 250);
+}
+async function loadQuotes() {
+  const keys = [...state.holdings, ...state.watchlist].map(keyOf);
+  $('stamp').textContent = 'Updating prices…';
+  try {
+    const d = await api('/quotes?s=' + encodeURIComponent([...new Set(keys)].join(',')));
+    quotes = d.quotes || {}; fx = d.fx; quotesAt = new Date(d.at);
+    const missing = state.holdings.filter((h) => h.qty > 0 && !quotes[keyOf(h)] && !h.manualPrice).map((h) => h.ticker);
+    const banner = $('banner');
+    banner.textContent = missing.length ? `No live price for ${missing.join(', ')}. Tap the row to add a manual price.` : !fx && state.holdings.some((h) => MARKET(h.exchange) === 'US') ? 'No USD/INR rate right now, so US holdings are left out of the rupee totals.' : '';
+    banner.classList.toggle('on', Boolean(banner.textContent));
+    $('stamp').textContent = 'Prices at ' + quotesAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  } catch (e) {
+    $('stamp').textContent = 'Prices unavailable';
+  }
+  render();
+  snapshot();
+}
+async function snapshot() {
+  const t = totals();
+  if (!t.complete || !t.value) return;
+  try { await api('/snapshot', { method: 'POST', body: JSON.stringify({ date: istDate(), value: t.value, invested: t.invested }) });
+    const i = history.findIndex((h) => h.date === istDate()); const p = { date: istDate(), value: Math.round(t.value), invested: Math.round(t.invested) };
+    if (i >= 0) history[i] = p; else history.push(p); drawChart();
+  } catch {}
+}
+
+// ---------- maths ----------
+function rowsFor(list) {
+  return list.map((h) => {
+    const q = quotes[keyOf(h)];
+    const usd = MARKET(h.exchange) === 'US';
+    const rate = usd ? (fx ? fx.rate : null) : 1;
+    const price = h.manualPrice || (q ? q.price : null);
+    const prev = q && q.prevClose ? q.prevClose : null;
+    const ok = price != null && rate != null;
+    const value = ok ? h.qty * price * rate : null;
+    const invested = rate != null ? h.qty * h.avgCost * rate : null;
+    const pl = ok ? value - invested : null;
+    return { ...h, market: MARKET(h.exchange), price, prev, rate, value, invested, pl,
+      plPct: ok && invested ? (pl / invested) * 100 : null,
+      day: ok && prev && !h.manualPrice ? h.qty * (price - prev) * rate : null,
+      dayPct: price && prev && !h.manualPrice ? ((price - prev) / prev) * 100 : null };
+  });
+}
+function totals() {
+  const rows = rowsFor(state.holdings.filter((h) => h.qty > 0));
+  const t = { value: 0, invested: 0, day: 0, prevValue: 0, complete: rows.length > 0, byMarket: { India: 0, US: 0 }, rows };
+  for (const r of rows) {
+    if (r.value == null) { t.complete = false; continue; }
+    t.value += r.value; t.invested += r.invested; t.byMarket[r.market] += r.value;
+    if (r.day != null) { t.day += r.day; }
+  }
+  t.prevValue = t.value - t.day;
+  for (const r of rows) r.weight = r.value != null && t.value ? (r.value / t.value) * 100 : null;
+  return t;
+}
+
+// ---------- rendering ----------
+function render() {
+  const t = totals();
+  const has = state.holdings.length > 0;
+  $('total').textContent = has ? rs(t.value) : '₹0';
+  const pl = t.value - t.invested;
+  $('gain').innerHTML = has ? `<span class="pill"><span class="${pl < 0 ? 'down' : 'up'} num">${srs(pl)} · ${pct(t.invested ? (pl / t.invested) * 100 : 0)}</span> unrealised</span>` : 'Import your holdings or add a stock to begin.';
+  const dayPct = t.prevValue ? (t.day / t.prevValue) * 100 : 0;
+  $('today').textContent = has ? `${srs(t.day)} (${pct(dayPct)})` : '—';
+  $('today').className = 'num ' + ({ up: 'up', down: 'down' }[tone(t.day)] || '');
+  $('invested').textContent = 'Invested ' + rs(t.invested);
+  $('fxline').textContent = fx ? `1 USD = ₹${fx.rate.toFixed(2)}` : 'USD/INR unavailable';
+  // market split
+  const mk = ['India', 'US'].map((m) => ({ m, v: t.byMarket[m], p: t.value ? (t.byMarket[m] / t.value) * 100 : 0 }));
+  $('splitbar').innerHTML = mk.map((x) => `<i style="width:${x.p}%;background:${x.m === 'India' ? '#E6EDF6' : 'var(--sienna)'}"></i>`).join('');
+  $('legend').innerHTML = mk.map((x) => `<div><s style="background:${x.m === 'India' ? '#E6EDF6' : 'var(--sienna)'}"></s><span>${x.m}<small>${x.p.toFixed(1)}%</small></span><b class="num">${rs(x.v)}</b></div>`).join('');
+
+  renderSectors(t); renderMovers(t); renderHoldings(t); renderSips(); renderWatch(); drawChart();
+  $('sector-list').innerHTML = [...new Set([...state.holdings, ...state.watchlist].map((h) => h.sector).filter(Boolean))].sort().map((s) => `<option value="${esc(s)}">`).join('');
+}
+
+function renderSectors(t) {
+  const by = {};
+  for (const r of t.rows) { if (r.value == null) continue; const s = by[r.sector] || (by[r.sector] = { India: 0, US: 0, v: 0 }); s[r.market] += r.value; s.v += r.value; }
+  const list = Object.entries(by).sort((a, b) => b[1].v - a[1].v);
+  const max = list.length ? list[0][1].v : 1;
+  $('sector-rows').innerHTML = list.length ? list.map(([name, s]) => `
+    <div class="brow"><span class="lab" title="${esc(name)}">${esc(name)}</span>
+      <span class="track" style="width:${(s.v / max) * 100}%" title="${esc(name)}: India ${rs(s.India)}, US ${rs(s.US)}">
+        <i style="width:${(s.India / s.v) * 100}%;background:var(--navy)"></i><i style="width:${(s.US / s.v) * 100}%;background:var(--sienna)"></i></span>
+      <span class="val num">${compact(s.v)}<small>${((s.v / t.value) * 100).toFixed(1)}%</small></span></div>`).join('') : '<p class="nodata">Sectors appear once you have holdings with prices.</p>';
+}
+
+function renderMovers(t) {
+  const priced = t.rows.filter((r) => r.pl != null).sort((a, b) => b.pl - a.pl);
+  const item = (r) => `<div class="mv"><span><b>${esc(r.ticker)}</b><small>${esc(r.name)}</small></span><span class="num ${tone(r.pl)}" style="text-align:right">${srs(r.pl)}<small>${pct(r.plPct)}</small></span></div>`;
+  const win = priced.filter((r) => r.pl > 0).slice(0, 5);
+  const lose = priced.filter((r) => r.pl < 0).reverse().slice(0, 5);
+  $('winners').innerHTML = win.length ? win.map(item).join('') : '<p class="nodata">None yet</p>';
+  $('losers').innerHTML = lose.length ? lose.map(item).join('') : '<p class="nodata">None</p>';
+}
+
+function renderHoldings(t) {
+  const rows = rowsFor(state.holdings).map((r) => ({ ...r, weight: r.value != null && t.value ? (r.value / t.value) * 100 : null }))
+    .filter((r) => market === 'All' || r.market === market)
+    .filter((r) => !query || (r.ticker + ' ' + r.name + ' ' + r.sector).toLowerCase().includes(query));
+  const k = sort.k, d = sort.dir;
+  rows.sort((a, b) => { const x = a[k], y = b[k]; if (x == null) return 1; if (y == null) return -1; return typeof x === 'string' ? x.localeCompare(y) * d : (x - y) * d; });
+  document.querySelectorAll('#hold-head button').forEach((b) => { if (b.dataset.k === k) b.dataset.dir = d > 0 ? '↑' : '↓'; else delete b.dataset.dir; });
+  const maxW = Math.max(1, ...rows.map((r) => r.weight || 0));
+  $('hold-body').innerHTML = rows.length ? rows.map((r) => `
+    <tr tabindex="0" data-id="${esc(r.id)}">
+      <td><span class="nm">${esc(r.name)}</span><span class="tk">${esc(r.ticker)} · ${esc(r.exchange)}</span><span class="flag ${r.market === 'India' ? 'IN' : 'US'}">${r.market === 'India' ? 'IN' : 'US'}</span></td>
+      <td class="num hide-sm">${inr0.format(r.qty)}</td>
+      <td class="num hide-sm">${CUR(r.exchange)}${nat2(r.exchange).format(r.avgCost)}</td>
+      <td class="num">${r.price != null ? CUR(r.exchange) + nat2(r.exchange).format(r.price) + (r.manualPrice ? '*' : '') : '<span class="muted">no price</span>'}</td>
+      <td class="num ${tone(r.dayPct)}">${r.dayPct != null ? pct(r.dayPct) : '—'}</td>
+      <td class="num">${r.value != null ? rs(r.value) : '—'}</td>
+      <td class="num hide-sm"><span class="wbar"><i style="width:${((r.weight || 0) / maxW) * 48}px"></i>${r.weight != null ? r.weight.toFixed(1) + '%' : '—'}</span></td>
+      <td class="num ${tone(r.pl)}">${r.pl != null ? srs(r.pl) : '—'}</td>
+      <td class="num ${tone(r.plPct)}">${r.plPct != null ? pct(r.plPct) : '—'}</td>
+    </tr>`).join('') : `<tr><td colspan="9" class="nodata">${state.holdings.length ? 'Nothing matches.' : 'No holdings yet. Import your backup file below, or add a stock.'}</td></tr>`;
+  const sv = rows.reduce((s, r) => s + (r.value || 0), 0), sp = rows.reduce((s, r) => s + (r.pl || 0), 0), si = rows.reduce((s, r) => s + (r.invested || 0), 0);
+  $('hold-foot').innerHTML = rows.length ? `<tr><td>${rows.length} holdings${market !== 'All' ? ' in ' + market : ''}</td><td class="hide-sm"></td><td class="hide-sm"></td><td></td><td></td><td class="num">${rs(sv)}</td><td class="num hide-sm">${t.value ? ((sv / t.value) * 100).toFixed(1) + '%' : ''}</td><td class="num ${tone(sp)}">${srs(sp)}</td><td class="num ${tone(sp)}">${si ? pct((sp / si) * 100) : ''}</td></tr>` : '';
+  $('hold-note').textContent = state.holdings.some((h) => h.manualPrice) ? 'Tap a row to edit it. * manual price.' : 'Tap a row to edit it.';
+}
+
+function sipRows() {
+  const byKey = Object.fromEntries(rowsFor(state.holdings).map((r) => [keyOf(r), r]));
+  return state.sips.map((s) => {
+    const h = byKey[keyOf(s)];
+    const q = quotes[keyOf(s)];
+    const usd = MARKET(s.exchange) === 'US';
+    const price = h && h.price != null ? h.price : q ? q.price : null;
+    const rate = usd ? (fx ? fx.rate : null) : 1;
+    const per = price != null && rate != null ? s.qty * price * rate : null;
+    return { ...s, name: h ? h.name : s.ticker, per, monthly: per == null || s.paused ? 0 : s.frequency === 'Weekly' ? (per * 52) / 12 : per };
+  }).sort((a, b) => (a.paused - b.paused) || (a.nextDate || '9').localeCompare(b.nextDate || '9'));
+}
+function renderSips() {
+  const rows = sipRows();
+  const total = rows.reduce((s, r) => s + r.monthly, 0);
+  const active = rows.filter((r) => !r.paused).length;
+  $('sip-note').textContent = rows.length ? `About ${compact(total)} a month across ${active} active SIP${active === 1 ? '' : 's'}${rows.length > active ? `, ${rows.length - active} paused` : ''}.` : 'No SIPs yet.';
+  const fmtD = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+  $('sip-body').innerHTML = rows.length ? rows.map((r) => `
+    <tr tabindex="0" data-sip="${esc(r.id)}"><td><span class="nm">${esc(r.ticker)}</span>${r.paused ? '<span class="chip paused">Paused</span>' : ''}</td>
+    <td>${esc(r.frequency)}</td><td class="num hide-sm">${inr0.format(r.qty)}</td><td class="num">${fmtD(r.nextDate)}</td>
+    <td class="num ${r.paused ? 'muted' : ''}">${r.per != null ? rs(r.paused ? 0 : r.monthly) : '—'}</td></tr>`).join('') : '<tr><td colspan="5" class="nodata">Add a SIP to see what it costs each month.</td></tr>';
+}
+function renderWatch() {
+  const rows = rowsFor(state.watchlist);
+  $('watch-body').innerHTML = rows.length ? rows.map((r) => `
+    <tr tabindex="0" data-wid="${esc(r.id)}"><td><span class="nm">${esc(r.name)}</span><span class="tk">${esc(r.ticker)} · ${esc(r.exchange)}</span></td>
+    <td class="num">${r.price != null ? CUR(r.exchange) + nat2(r.exchange).format(r.price) : '—'}</td>
+    <td class="num ${tone(r.dayPct)}">${r.dayPct != null ? pct(r.dayPct) : '—'}</td>
+    <td class="hide-sm muted" style="white-space:normal;max-width:24ch;text-align:left">${esc(r.note)}</td></tr>`).join('') : '<tr><td colspan="4" class="nodata">Nothing on the watchlist.</td></tr>';
+}
+
+// ---------- chart ----------
+function drawChart() {
+  const svg = $('chart'), fig = $('fig'), tip = $('tip');
+  const W = fig.clientWidth, H = fig.clientHeight;
+  let pts = history.slice();
+  if (range) { const cut = istDate(new Date(Date.now() - range * 864e5)); pts = pts.filter((p) => p.date >= cut); }
+  if (pts.length < 2) {
+    svg.innerHTML = '';
+    fig.querySelector('.empty')?.remove();
+    const e = document.createElement('div'); e.className = 'empty';
+    e.textContent = pts.length === 1 ? `Today: ${rs(pts[0].value)}. The line starts tomorrow, once there are two days to compare.` : 'History starts the first day prices load.';
+    fig.appendChild(e); tip.style.opacity = 0; return;
+  }
+  fig.querySelector('.empty')?.remove();
+  const L = W < 520 ? 52 : 70, R = 12, T = 12, B = 28;
+  const t0 = Date.parse(pts[0].date), t1 = Date.parse(pts[pts.length - 1].date);
+  const vals = pts.flatMap((p) => [p.value, p.invested]);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.1 || hi * 0.05; lo -= pad; hi += pad;
+  const x = (d) => L + ((Date.parse(d) - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ticks = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * i) / 3);
+  const line = (k) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
+  const dfmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const area = line('value') + `L${x(pts[pts.length - 1].date)},${H - B}L${x(pts[0].date)},${H - B}Z`;
+  svg.innerHTML = `
+    <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B3A6B" stop-opacity=".16"/><stop offset="1" stop-color="#1B3A6B" stop-opacity="0"/></linearGradient></defs>
+    ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#DFE7F0"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#4A6080">${compact(v)}</text>`).join('')}
+    <text x="${L}" y="${H - 6}" font-size="12" fill="#4A6080">${dfmt(pts[0].date)}</text>
+    <text x="${W - R}" y="${H - 6}" font-size="12" fill="#4A6080" text-anchor="end">${dfmt(pts[pts.length - 1].date)}</text>
+    <path d="${area}" fill="url(#g)"/>
+    <path d="${line('invested')}" fill="none" stroke="#7A95B0" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <path d="${line('value')}" fill="none" stroke="#0B1929" stroke-width="2.25" stroke-linejoin="round"/>
+    <line id="hx" y1="${T}" y2="${H - B}" stroke="#BB7125" stroke-width="1" opacity="0"/>
+    <circle id="hd" r="4.5" fill="#BB7125" stroke="#fff" stroke-width="2" opacity="0"/>
+    <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/>`;
+  const hit = svg.querySelector('#hit'), hx = svg.querySelector('#hx'), hd = svg.querySelector('#hd');
+  const show = (cx) => {
+    let best = pts[0]; for (const p of pts) if (Math.abs(x(p.date) - cx) < Math.abs(x(best.date) - cx)) best = p;
+    const px = x(best.date), py = y(best.value), g = best.value - best.invested;
+    hx.setAttribute('x1', px); hx.setAttribute('x2', px); hx.setAttribute('opacity', 1);
+    hd.setAttribute('cx', px); hd.setAttribute('cy', py); hd.setAttribute('opacity', 1);
+    tip.innerHTML = `<b>${dfmt(best.date)}</b><br>Value ${rs(best.value)}<br>Invested ${rs(best.invested)}<br><span style="color:${g < 0 ? '#F2A29B' : '#7FD3A5'}">${srs(g)}</span>`;
+    tip.style.left = Math.min(Math.max(px, 80), W - 80) + 'px'; tip.style.top = py + 'px'; tip.style.opacity = 1;
+  };
+  hit.addEventListener('pointermove', (e) => show(e.clientX - svg.getBoundingClientRect().left));
+  hit.addEventListener('pointerleave', () => { tip.style.opacity = 0; hx.setAttribute('opacity', 0); hd.setAttribute('opacity', 0); });
+}
+
+// ---------- editing ----------
+let editing = null; // {list, id} or {list, id:null} for new
+function openStock(list, id) {
+  const item = id ? state[list].find((s) => s.id === id) : null;
+  editing = { list, id };
+  const f = $('f-stock'); f.reset(); $('ds-msg').textContent = '';
+  $('ds-title').textContent = item ? item.name : list === 'watchlist' ? 'Add to watchlist' : 'Add stock';
+  $('ds-ex').value = item ? item.exchange : 'NSE'; $('ds-ex').disabled = Boolean(item);
+  $('ds-tk').value = item ? item.ticker : ''; $('ds-tk').readOnly = Boolean(item);
+  $('ds-name').value = item ? item.name : ''; $('ds-sector').value = item ? item.sector : '';
+  $('ds-list').value = list; $('ds-qty').value = item ? item.qty : ''; $('ds-avg').value = item ? item.avgCost : '';
+  $('ds-man').value = item && item.manualPrice ? item.manualPrice : ''; $('ds-note').value = item ? item.note : '';
+  $('ds-remove').hidden = !item; $('ds-save').textContent = item ? 'Save' : 'Check price and add';
+  $('ds-cur').textContent = `(${CUR($('ds-ex').value)})`;
+  $('dlg-stock').showModal();
+}
+$('ds-ex').addEventListener('change', () => { $('ds-cur').textContent = `(${CUR($('ds-ex').value)})`; });
+$('f-stock').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ex = $('ds-ex').value, tk = $('ds-tk').value.trim().toUpperCase(), dest = $('ds-list').value;
+  if (!tk) { $('ds-msg').textContent = 'Type a ticker.'; return; }
+  let name = $('ds-name').value.trim();
+  if (!editing.id) {
+    if ([...state.holdings, ...state.watchlist].some((s) => s.exchange === ex && s.ticker === tk)) { $('ds-msg').textContent = `${tk} is already in your list.`; return; }
+    $('ds-save').disabled = true; $('ds-msg').textContent = '';
+    try { const q = await api(`/lookup?exchange=${ex}&ticker=${encodeURIComponent(tk)}`); quotes[`${ex}:${tk}`] = q; if (!name) name = q.name || tk; }
+    catch (err) { $('ds-msg').textContent = err.message; $('ds-save').disabled = false; return; }
+    $('ds-save').disabled = false;
+  }
+  const base = editing.id ? state[editing.list].find((s) => s.id === editing.id) : { id: `${ex}:${tk}`, exchange: ex, ticker: tk };
+  const item = { ...base, name: name || tk, sector: $('ds-sector').value.trim() || 'Other', qty: +$('ds-qty').value || 0, avgCost: +$('ds-avg').value || 0, manualPrice: +$('ds-man').value || null, note: $('ds-note').value.trim() };
+  if (editing.id) state[editing.list] = state[editing.list].filter((s) => s.id !== editing.id);
+  state[dest].push(item);
+  $('dlg-stock').close(); render(); save(editing.id ? 'Saved' : `Added ${tk}`);
+});
+$('ds-remove').addEventListener('click', () => {
+  const it = state[editing.list].find((s) => s.id === editing.id);
+  state[editing.list] = state[editing.list].filter((s) => s.id !== editing.id);
+  $('dlg-stock').close(); render(); save(`Removed ${it ? it.ticker : ''}`);
+});
+
+let editingSip = null;
+function openSip(id) {
+  const s = id ? state.sips.find((x) => x.id === id) : null; editingSip = id;
+  $('dp-title').textContent = s ? `SIP: ${s.ticker}` : 'Add SIP';
+  $('dp-stock').innerHTML = state.holdings.slice().sort((a, b) => a.ticker.localeCompare(b.ticker)).map((h) => `<option value="${esc(keyOf(h))}">${esc(h.ticker)} · ${esc(h.name)}</option>`).join('');
+  if (s) $('dp-stock').value = keyOf(s);
+  $('dp-qty').value = s ? s.qty : 1; $('dp-freq').value = s ? s.frequency : 'Monthly'; $('dp-next').value = s ? s.nextDate : '';
+  $('dp-paused').checked = s ? s.paused : false; $('dp-remove').hidden = !s;
+  $('dlg-sip').showModal();
+}
+$('f-sip').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const [exchange, ticker] = $('dp-stock').value.split(':');
+  if (!ticker) return;
+  const item = { id: editingSip || crypto.randomUUID(), exchange, ticker, qty: +$('dp-qty').value || 0, frequency: $('dp-freq').value, nextDate: $('dp-next').value, paused: $('dp-paused').checked };
+  state.sips = state.sips.filter((s) => s.id !== editingSip).concat(item);
+  $('dlg-sip').close(); render(); save();
+});
+$('dp-remove').addEventListener('click', () => { state.sips = state.sips.filter((s) => s.id !== editingSip); $('dlg-sip').close(); render(); save('SIP removed'); });
+
+// ---------- import / export ----------
+let pendingImport = null, fileMode = null;
+function csvRows(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
+  const head = lines.shift().split(',').map((h) => h.trim().toLowerCase());
+  return lines.map((l) => { const c = l.split(','); return Object.fromEntries(head.map((h, i) => [h, (c[i] || '').trim()])); });
+}
+function previewImport(title, html, apply) { $('di-title').textContent = title; $('di-body').innerHTML = html; pendingImport = apply; $('dlg-import').showModal(); }
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  const text = await f.text();
+  try {
+    if (fileMode === 'json') {
+      const d = JSON.parse(text);
+      const next = { holdings: d.holdings || [], sips: d.sips || [], watchlist: d.watchlist || [] };
+      previewImport('Import backup', `<p>This replaces what's here with:</p><ul><li>${next.holdings.length} holdings</li><li>${next.sips.length} SIPs</li><li>${next.watchlist.length} watchlist stocks</li></ul>${d.history ? `<p>…and ${d.history.length} days of history.</p>` : ''}`,
+        async () => { state = next; await api('/state', { method: 'PUT', body: JSON.stringify(state) }).then((r) => (state = r.state));
+          if (Array.isArray(d.history)) for (const h of d.history) await api('/snapshot', { method: 'POST', body: JSON.stringify(h) }).catch(() => {});
+          const s = await api('/state'); history = s.history; toast('Imported'); loadQuotes(); });
+    } else {
+      const rows = csvRows(text).map((r) => ({ ticker: (r['symbol'] || '').toUpperCase(), qty: +r['qty'] || 0, avg: +(r['avg.price'] || r['avg price'] || r['avg. price'] || 0) })).filter((r) => r.ticker);
+      if (!rows.length) throw new Error('No rows with Symbol, Qty and Avg.Price found.');
+      const india = state.holdings.filter((h) => MARKET(h.exchange) === 'India');
+      const seen = new Set(rows.map((r) => r.ticker));
+      const updated = rows.filter((r) => india.some((h) => h.ticker === r.ticker));
+      const added = rows.filter((r) => !india.some((h) => h.ticker === r.ticker));
+      const gone = india.filter((h) => !seen.has(h.ticker));
+      previewImport('Update India holdings', `<p>From ${esc(f.name)}:</p><ul><li>${updated.length} updated</li><li>${added.length} new${added.length ? ': ' + added.map((r) => esc(r.ticker)).join(', ') : ''}</li><li>${gone.length} not in the file, will be removed${gone.length ? ': ' + gone.map((h) => esc(h.ticker)).join(', ') : ''}</li></ul><p class="muted">US holdings, SIPs and the watchlist aren't touched.</p>`,
+        () => { const keep = state.holdings.filter((h) => MARKET(h.exchange) === 'US' || seen.has(h.ticker));
+          for (const r of rows) { const h = keep.find((x) => MARKET(x.exchange) === 'India' && x.ticker === r.ticker);
+            if (h) { h.qty = r.qty; h.avgCost = r.avg; } else keep.push({ id: 'NSE:' + r.ticker, exchange: 'NSE', ticker: r.ticker, name: r.ticker, sector: 'Other', qty: r.qty, avgCost: r.avg, manualPrice: null, note: '' }); }
+          state.holdings = keep; render(); save('India holdings updated'); loadQuotes(); });
+    }
+  } catch (err) { toast('Could not read that file: ' + err.message); }
+});
+$('f-import').addEventListener('submit', async (e) => { e.preventDefault(); $('dlg-import').close(); if (pendingImport) await pendingImport(); pendingImport = null; });
+$('imp-csv').addEventListener('click', () => { fileMode = 'csv'; $('file').accept = '.csv,text/csv'; $('file').click(); });
+$('imp-json').addEventListener('click', () => { fileMode = 'json'; $('file').accept = '.json,application/json'; $('file').click(); });
+$('exp-json').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ ...state, history }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `portfolio-backup-${istDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ---------- wiring ----------
+document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+$('add-holding').addEventListener('click', () => openStock('holdings', null));
+$('add-watch').addEventListener('click', () => openStock('watchlist', null));
+$('add-sip').addEventListener('click', () => (state.holdings.length ? openSip(null) : toast('Add a holding first')));
+$('refresh').addEventListener('click', loadQuotes);
+const rowOpen = (sel, fn) => { const h = (e) => { const tr = e.target.closest(sel); if (tr && (e.type === 'click' || e.key === 'Enter')) fn(tr); }; return h; };
+$('hold-body').addEventListener('click', rowOpen('tr[data-id]', (tr) => openStock('holdings', tr.dataset.id)));
+$('hold-body').addEventListener('keydown', rowOpen('tr[data-id]', (tr) => openStock('holdings', tr.dataset.id)));
+$('watch-body').addEventListener('click', rowOpen('tr[data-wid]', (tr) => openStock('watchlist', tr.dataset.wid)));
+$('watch-body').addEventListener('keydown', rowOpen('tr[data-wid]', (tr) => openStock('watchlist', tr.dataset.wid)));
+$('sip-body').addEventListener('click', rowOpen('tr[data-sip]', (tr) => openSip(tr.dataset.sip)));
+$('sip-body').addEventListener('keydown', rowOpen('tr[data-sip]', (tr) => openSip(tr.dataset.sip)));
+document.querySelectorAll('#hold-head button').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; sort = { k, dir: sort.k === k ? -sort.dir : k === 'name' ? 1 : -1 }; render(); }));
+const segs = (id, attr, set) => $(id).querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); set(b.dataset[attr]); render(); }));
+segs('market', 'm', (v) => (market = v));
+segs('range', 'r', (v) => (range = +v));
+$('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+const ro = new ResizeObserver(() => drawChart()); ro.observe($('fig'));
+setInterval(() => { if (document.visibilityState === 'visible') loadQuotes(); }, 5 * 60 * 1000);
+
+(async () => {
+  try { const d = await api('/state'); state = d.state || state; history = d.history || []; exchanges = d.exchanges || {}; }
+  catch (e) { $('stamp').textContent = 'Could not load your data'; }
+  render();
+  loadQuotes();
+})();
+}
+</script>
+</body>
+</html>
