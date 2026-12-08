@@ -901,14 +901,22 @@ function parseDay(s) {
 }
 const n = (v) => +String(v || '').replace(/[,₹\s]/g, '') || 0;
 
-// What did the shares sold cost? The holding's average cost if you still own some (that's how
-// the broker books it), else the average of buys in the order history up to the sale, else unknown.
+// What did the shares sold cost? Replay the order history up to the sale (average-cost method,
+// as brokers book it). If the history explains every share sold, use that average. If not, the
+// shares were bought before the history starts (or allotted in an IPO, which never shows in an
+// order book): fall back to the holding's average cost if some are still held, else unknown.
 function costFor(sell, trades) {
+  const mine = trades.filter((t) => t.ticker === sell.ticker && MARKET(t.exchange) === MARKET(sell.exchange))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.side === 'Buy' ? -1 : 1));
+  let q = 0, avg = 0;
+  for (const t of mine) {
+    if (t.date > sell.date || (t.side === 'Sell' && t.date === sell.date)) break;
+    if (t.side === 'Buy') { avg = (q * avg + t.qty * t.price) / (q + t.qty); q += t.qty; }
+    else q = Math.max(0, q - t.qty);
+  }
+  if (q > 0 && q + 1e-9 >= sell.qty) return { avg, how: 'order history' };
   const h = state.holdings.find((x) => MARKET(x.exchange) === MARKET(sell.exchange) && x.ticker === sell.ticker && x.qty > 0 && x.avgCost > 0);
-  if (h) return { avg: h.avgCost, how: 'holding average cost' };
-  const buys = trades.filter((t) => t.ticker === sell.ticker && t.side === 'Buy' && t.date <= sell.date);
-  const q = buys.reduce((s, t) => s + t.qty, 0);
-  if (q >= sell.qty && q > 0) return { avg: buys.reduce((s, t) => s + t.qty * t.price, 0) / q, how: 'buys in your order history' };
+  if (h) return { avg: h.avgCost, how: 'holding\u2019s average cost' };
   return null;
 }
 
@@ -948,7 +956,7 @@ function importOrderBook(name, rows) {
   const val = (side) => fresh.filter((t) => t.side === side).reduce((s, t) => s + t.qty * t.price, 0);
   const dates = trades.map((t) => t.date).sort();
   const line = (b) => { const e = b.entry; const pl = e.buyAvg != null ? (e.sellPrice - e.buyAvg) * e.qty - e.charges : null;
-    return `<li><b>${esc(e.ticker)}</b>: ${inr0.format(e.qty)} sold ${fmtDay(e.date)} at ${priceFmt(e.exchange, e.sellPrice)}. ${pl != null ? `Cost from your ${b.how} (${priceFmt(e.exchange, e.buyAvg)}), so <span class="${tone(pl)}">${srs(pl)}</span>.` : '<span class="need">Buy price needed</span> (bought before this file starts).'}</li>`; };
+    return `<li><b>${esc(e.ticker)}</b>: ${inr0.format(e.qty)} sold ${fmtDay(e.date)} at ${priceFmt(e.exchange, e.sellPrice)}. ${pl != null ? `Cost from your ${b.how} (${priceFmt(e.exchange, e.buyAvg)}), so <span class="${tone(pl)}">${srs(pl)}</span>.` : '<span class="need">Buy price needed</span> (bought before the history starts, or an IPO allotment).'}</li>`; };
   previewImport('Import order book', `<p>${esc(name)}: ${trades.length} orders, ${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}.</p>
     <ul><li>${fresh.length} new${trades.length - fresh.length ? `, ${trades.length - fresh.length} already here and skipped` : ''}</li>
     ${fresh.length ? `<li>Bought ${rs(val('Buy'))}, sold ${rs(val('Sell'))}</li>` : ''}</ul>
