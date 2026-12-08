@@ -77,60 +77,120 @@ function cleanState(body) {
 }
 
 // ---------- quotes ----------
-function yahooSymbol(ex, t) {
+// Yahoo's "spark" endpoint returns up to 20 symbols per request, so a full refresh costs a
+// handful of outbound requests (Cloudflare's free plan allows 50 per page load). Any symbol
+// spark misses gets one try on the single-symbol "chart" endpoint.
+const YAHOO_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept: "application/json,text/plain,*/*",
+  "Accept-Language": "en-US,en;q=0.9",
+};
+const SPARK_BATCH = 20;
+const CHART_RETRIES = 6;
+
+function yahooSymbol(key) {
+  if (key === "FX:USDINR") return "USDINR=X";
+  const [ex, t] = key.split(":");
   const e = EXCHANGES[ex];
-  if (!e) return null;
+  if (!e || !t) return null;
   return e.suffix ? t + e.suffix : t.replace(/\./g, "-"); // Yahoo writes BRK.B as BRK-B
 }
 
-async function fetchYahoo(symbol) {
-  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`;
-  const cache = caches.default;
-  const cacheKey = new Request(`https://tracker-quote-cache.internal${path}`);
-  const hit = await cache.match(cacheKey);
-  if (hit) return hit.json();
-
-  let meta = null;
-  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
-    try {
-      const r = await fetch(`https://${host}${path}`, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; portfolio-tracker)", Accept: "application/json" },
-        cf: { cacheTtl: 0 },
-      });
-      if (!r.ok) continue;
-      const data = await r.json();
-      meta = data?.chart?.result?.[0]?.meta || null;
-      if (meta) break;
-    } catch {
-      /* try the next host */
-    }
+const cacheKeyFor = (sym) => new Request(`https://tracker-quote-cache.internal/q/${encodeURIComponent(sym)}`);
+async function cacheGet(sym) {
+  try {
+    const hit = await caches.default.match(cacheKeyFor(sym));
+    return hit ? hit.json() : null;
+  } catch {
+    return null;
   }
-  if (!meta || !Number.isFinite(meta.regularMarketPrice)) return null;
+}
+async function cachePut(sym, quote) {
+  try {
+    await caches.default.put(cacheKeyFor(sym), new Response(JSON.stringify(quote), { headers: { "Cache-Control": `max-age=${QUOTE_TTL}` } }));
+  } catch {
+    /* caching is best effort */
+  }
+}
 
-  const quote = {
+async function yahooGet(path, diag) {
+  try {
+    const r = await fetch(`https://query1.finance.yahoo.com${path}`, { headers: YAHOO_HEADERS });
+    if (!r.ok) {
+      diag.push(`${path.split("?")[0]} -> HTTP ${r.status}`);
+      return null;
+    }
+    return await r.json();
+  } catch (e) {
+    diag.push(`${path.split("?")[0]} -> ${String(e && e.message ? e.message : e).slice(0, 80)}`);
+    return null;
+  }
+}
+
+async function sparkBatch(symbols, diag) {
+  const data = await yahooGet(`/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=1d&interval=1d`, diag);
+  const out = {};
+  if (!data || typeof data !== "object") return out;
+  for (const sym of symbols) {
+    const d = data[sym];
+    const closes = d && Array.isArray(d.close) ? d.close.filter((v) => Number.isFinite(v)) : [];
+    const price = closes.length ? closes[closes.length - 1] : Number.isFinite(d && d.fulldayPrice) ? d.fulldayPrice : null;
+    if (price == null) continue;
+    const ts = d.timestamp && d.timestamp.length ? d.timestamp[d.timestamp.length - 1] : null;
+    out[sym] = {
+      price,
+      prevClose: Number.isFinite(d.chartPreviousClose) ? d.chartPreviousClose : Number.isFinite(d.previousClose) ? d.previousClose : null,
+      currency: null,
+      name: null,
+      time: ts ? new Date(ts * 1000).toISOString() : null,
+    };
+  }
+  return out;
+}
+
+async function chartOne(sym, diag) {
+  const data = await yahooGet(`/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=1d`, diag);
+  const meta = data && data.chart && data.chart.result && data.chart.result[0] && data.chart.result[0].meta;
+  if (!meta || !Number.isFinite(meta.regularMarketPrice)) return null;
+  return {
     price: meta.regularMarketPrice,
     prevClose: Number.isFinite(meta.chartPreviousClose) ? meta.chartPreviousClose : Number.isFinite(meta.previousClose) ? meta.previousClose : null,
     currency: meta.currency || null,
     name: meta.longName || meta.shortName || null,
     time: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
   };
-  await cache.put(cacheKey, new Response(JSON.stringify(quote), { headers: { "Cache-Control": `max-age=${QUOTE_TTL}` } }));
-  return quote;
 }
 
-// Local testing only: with TRACKER_MOCK_QUOTES=1, prices come from the TRACKER_MOCK_DATA
-// variable (JSON keyed like "NSE:TCS"). Never set these on the live site.
-async function mockQuote(env, key) {
-  const all = JSON.parse(env.TRACKER_MOCK_DATA || "{}");
-  return all[key] || null;
-}
-
-async function quoteFor(env, key) {
-  if (env.TRACKER_MOCK_QUOTES === "1") return mockQuote(env, key);
-  if (key === "FX:USDINR") return fetchYahoo("USDINR=X");
-  const [ex, t] = key.split(":");
-  const sym = yahooSymbol(ex, t);
-  return sym ? fetchYahoo(sym) : null;
+// keys like "NSE:TCS" or "FX:USDINR" -> { key: quote|null }, plus notes on what failed
+async function getQuotes(env, keys, { withNames = false } = {}) {
+  const diag = [];
+  const result = {};
+  if (env.TRACKER_MOCK_QUOTES === "1") {
+    const all = JSON.parse(env.TRACKER_MOCK_DATA || "{}"); // local testing only
+    for (const k of keys) result[k] = all[k] || null;
+    return { result, diag };
+  }
+  const symOf = Object.fromEntries(keys.map((k) => [k, yahooSymbol(k)]).filter(([, s]) => s));
+  const bySym = {};
+  const missing = [];
+  await Promise.all(
+    Object.values(symOf).map(async (sym) => {
+      const hit = withNames ? null : await cacheGet(sym);
+      if (hit) bySym[sym] = hit;
+      else missing.push(sym);
+    })
+  );
+  if (withNames) {
+    // a lookup wants the company name, which only the chart endpoint gives
+    for (const sym of missing) bySym[sym] = await chartOne(sym, diag);
+  } else {
+    for (let i = 0; i < missing.length; i += SPARK_BATCH) Object.assign(bySym, await sparkBatch(missing.slice(i, i + SPARK_BATCH), diag));
+    const still = missing.filter((s) => !bySym[s]).slice(0, CHART_RETRIES);
+    await Promise.all(still.map(async (s) => (bySym[s] = await chartOne(s, diag))));
+  }
+  await Promise.all(missing.filter((s) => bySym[s]).map((s) => cachePut(s, bySym[s])));
+  for (const k of keys) result[k] = symOf[k] ? bySym[symOf[k]] || null : null;
+  return { result, diag };
 }
 
 async function handleQuotes(url, env) {
@@ -141,19 +201,20 @@ async function handleQuotes(url, env) {
     })
     .filter(Boolean)
     .slice(0, LIMITS.symbols);
-
-  const results = await Promise.all([...keys, "FX:USDINR"].map(async (k) => [k, await quoteFor(env, k).catch(() => null)]));
-  const quotes = Object.fromEntries(results.filter(([k]) => k !== "FX:USDINR"));
-  const fx = results.find(([k]) => k === "FX:USDINR")[1];
-  return json({ quotes, fx: fx ? { rate: fx.price, prevClose: fx.prevClose, time: fx.time } : null, at: new Date().toISOString() });
+  const wantFx = url.searchParams.get("fx") !== "0";
+  const { result, diag } = await getQuotes(env, wantFx ? [...keys, "FX:USDINR"] : keys);
+  const fx = result["FX:USDINR"];
+  delete result["FX:USDINR"];
+  return json({ quotes: result, fx: fx ? { rate: fx.price, prevClose: fx.prevClose, time: fx.time } : null, diag: diag.slice(0, 5), at: new Date().toISOString() });
 }
 
 async function handleLookup(url, env) {
   const ex = exchange(url.searchParams.get("exchange"));
   const t = ticker(url.searchParams.get("ticker"));
   if (!ex || !t) return json({ error: "Pick an exchange and type a ticker." }, 400);
-  const q = await quoteFor(env, `${ex}:${t}`).catch(() => null);
-  if (!q) return json({ error: `No price found for ${t} on ${ex}.` }, 404);
+  const { result, diag } = await getQuotes(env, [`${ex}:${t}`], { withNames: true });
+  const q = result[`${ex}:${t}`];
+  if (!q) return json({ error: `No price found for ${t} on ${ex}.${diag.length ? " (" + diag[0] + ")" : ""}` }, 404);
   return json({ exchange: ex, ticker: t, ...q });
 }
 
