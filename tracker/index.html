@@ -227,7 +227,7 @@ label.f small{font-weight:400;color:var(--slate)}
     <div class="card-h">
       <div>
         <h2 id="history-h">Value over time</h2>
-        <p class="note">One point is saved each day you open this page.</p>
+        <p class="note" id="history-note">One point is saved each day you open this page.</p>
       </div>
       <div class="tools">
         <div class="keys"><span>Value</span><span class="inv">Invested</span></div>
@@ -380,6 +380,7 @@ label.f small{font-weight:400;color:var(--slate)}
     <label class="f"><span>Avg cost <small id="ds-cur">(₹)</small></span><input name="avgCost" id="ds-avg" type="number" min="0" step="any" inputmode="decimal"></label>
     <label class="f"><span>Manual price <small>(if the feed fails)</small></span><input name="manualPrice" id="ds-man" type="number" min="0" step="any" inputmode="decimal"></label>
     <label class="f">Note<input name="note" id="ds-note" maxlength="200"></label>
+    <label class="f"><span>Held since <small>(for the chart, if not in your orders)</small></span><input name="since" id="ds-since" type="date"></label>
   </div>
   <p class="msg" id="ds-msg" role="alert"></p>
   <div class="dlg-actions">
@@ -440,6 +441,7 @@ const API = '/tracker/api';
 let state = { holdings: [], sips: [], watchlist: [], trades: [], booked: [] };
 const norm = (s) => ({ holdings: [], sips: [], watchlist: [], ...s, trades: (s && s.trades) || [], booked: (s && s.booked) || [] });
 let tradeSide = 'All', tradeQuery = '', tradesAll = false;
+let rebuilt = [], rebuildInfo = null, priceHist = null, priceHistFor = '';
 let history = [];
 let exchanges = {};
 let quotes = {}, fx = null, quotesAt = null;
@@ -474,7 +476,7 @@ let saveTimer;
 function save(msg = 'Saved') {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try { const d = await api('/state', { method: 'PUT', body: JSON.stringify(state) }); state = norm(d.state); toast(msg); render(); }
+    try { const d = await api('/state', { method: 'PUT', body: JSON.stringify(state) }); state = norm(d.state); toast(msg); render(); loadPriceHistory(); }
     catch (e) { toast('Could not save: ' + e.message); }
   }, 250);
 }
@@ -498,6 +500,7 @@ async function loadQuotes() {
   }
   render();
   snapshot();
+  loadPriceHistory();
 }
 async function snapshot() {
   const t = totals();
@@ -726,11 +729,107 @@ function renderWatch() {
     <td class="hide-sm muted" style="white-space:normal;max-width:24ch;text-align:left">${esc(r.note)}</td></tr>`).join('') : '<tr><td colspan="4" class="nodata">Nothing on the watchlist.</td></tr>';
 }
 
+// ---------- rebuilding value over time ----------
+// Replays the order history day by day: what you held each day, priced at that day's close
+// (US holdings at that day's USD/INR). Shares the history can't explain, i.e. bought before it
+// starts or allotted in an IPO, are counted from the latest of: the history's start, the stock's
+// listing, and the holding's "held since" date.
+const posKey = (ex, t) => (MARKET(ex) === 'India' ? 'IN:' + t : ex + ':' + t); // NSE and BSE buys are one position
+const pxKey = (ex, t) => (MARKET(ex) === 'India' ? 'NSE:' + t : ex + ':' + t);
+function historyStart() {
+  return state.trades.map((t) => t.date).concat(state.holdings.filter((h) => h.qty > 0).map((h) => h.since).filter(Boolean)).sort()[0] || null;
+}
+async function loadPriceHistory() {
+  const start = historyStart();
+  if (!start) { rebuilt = []; rebuildInfo = null; drawChart(); return; }
+  const keys = new Set();
+  for (const t of state.trades) keys.add(pxKey(t.exchange, t.ticker));
+  for (const h of state.holdings) if (h.qty > 0) keys.add(pxKey(h.exchange, h.ticker));
+  const want = [...keys].sort().join(',') + '|' + start;
+  if (priceHistFor !== want) {
+    try { const d = await api(`/prices?from=${start}&s=` + encodeURIComponent([...keys].join(','))); priceHist = d.series || {}; priceHistFor = want; }
+    catch { priceHist = null; }
+  }
+  rebuild(); drawChart();
+}
+function rebuild() {
+  rebuilt = []; rebuildInfo = null;
+  const start = historyStart();
+  if (!start || !priceHist) return;
+  const today = istDate();
+  const fxPts = priceHist['FX:USDINR'] || [];
+  const pos = {};
+  const P = (ex, t) => pos[posKey(ex, t)] || (pos[posKey(ex, t)] = { ex, ticker: t, pk: pxKey(ex, t), trades: [], open: null, q: 0, avg: 0, i: 0, opened: false });
+  for (const t of state.trades) P(t.exchange, t.ticker).trades.push(t);
+  for (const h of state.holdings) if (h.qty > 0) P(h.exchange, h.ticker);
+  const noPx = [], usAssumed = [];
+  for (const p of Object.values(pos)) {
+    p.trades.sort((a, b) => a.date.localeCompare(b.date) || (a.side === 'Buy' ? -1 : 1));
+    const h = state.holdings.find((x) => x.qty > 0 && posKey(x.exchange, x.ticker) === posKey(p.ex, p.ticker));
+    const held = h ? h.qty : 0;
+    const net = p.trades.reduce((s, t) => s + (t.side === 'Buy' ? t.qty : -t.qty), 0);
+    const q0 = Math.max(0, held - net);
+    const pts = priceHist[p.pk] || [];
+    if (!pts.length) noPx.push(p.ticker);
+    if (q0 <= 0) continue;
+    if (h && MARKET(h.exchange) === 'US' && !h.since && !p.trades.length) usAssumed.push(h.ticker);
+    const from = [start, pts.length ? pts[0][0] : start, h && h.since ? h.since : ''].sort().pop();
+    let a0;
+    if (held > 0 && h.avgCost > 0) {
+      // the opening cost that makes the replay end at the holding's average cost
+      const end = (a) => { let q = q0, v = a; for (const t of p.trades) { if (t.side === 'Buy') { v = (q * v + t.qty * t.price) / (q + t.qty); q += t.qty; } else q = Math.max(0, q - t.qty); } return v; };
+      const f0 = end(0), f1 = end(1);
+      a0 = f1 - f0 > 1e-9 ? (h.avgCost - f0) / (f1 - f0) : h.avgCost;
+      if (!(a0 > 0)) a0 = h.avgCost;
+    } else {
+      const b = state.booked.filter((x) => posKey(x.exchange, x.ticker) === posKey(p.ex, p.ticker) && x.buyAvg != null && x.qty);
+      a0 = b.length ? b.reduce((s, x) => s + x.buyAvg * x.qty, 0) / b.reduce((s, x) => s + x.qty, 0) : pts.length ? pts[0][1] : 0;
+    }
+    p.open = { q: q0, a: a0, from };
+  }
+  const days = [...new Set(Object.entries(priceHist).filter(([k]) => k !== 'FX:USDINR').flatMap(([, pts]) => pts.map((x) => x[0])))]
+    .filter((d) => d >= start && d <= today).sort();
+  const ps = Object.values(pos), at = {}, last = {};
+  let fi = 0, rate = fxPts.length ? fxPts[0][1] : null;
+  for (const d of days) {
+    while (fi < fxPts.length && fxPts[fi][0] <= d) rate = fxPts[fi++][1];
+    let value = 0, invested = 0;
+    for (const p of ps) {
+      if (p.open && !p.opened && d >= p.open.from) { p.avg = (p.q * p.avg + p.open.q * p.open.a) / (p.q + p.open.q); p.q += p.open.q; p.opened = true; }
+      while (p.i < p.trades.length && p.trades[p.i].date <= d) {
+        const t = p.trades[p.i++];
+        if (t.side === 'Buy') { p.avg = (p.q * p.avg + t.qty * t.price) / (p.q + t.qty); p.q += t.qty; } else p.q = Math.max(0, p.q - t.qty);
+        if (!(priceHist[p.pk] || []).length) last[p.pk] = t.price; // no feed history: use your own trade prices
+      }
+      const pts = priceHist[p.pk];
+      if (pts) { let j = at[p.pk] || 0; while (j < pts.length && pts[j][0] <= d) last[p.pk] = pts[j++][1]; at[p.pk] = j; }
+      if (!p.q) continue;
+      const r = MARKET(p.ex) === 'US' ? rate : 1;
+      if (r == null) continue;
+      value += p.q * (last[p.pk] ?? p.avg) * r; invested += p.q * p.avg * r;
+    }
+    if (value > 0) rebuilt.push({ date: d, value: Math.round(value), invested: Math.round(invested) });
+  }
+  rebuildInfo = { start, orders: state.trades.length, noPx, usAssumed };
+}
+// Rebuilt days, with the points saved on days you opened the page taking precedence.
+function chartSeries() {
+  const m = new Map(rebuilt.map((p) => [p.date, p]));
+  for (const h of history) m.set(h.date, h);
+  return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 // ---------- chart ----------
 function drawChart() {
   const svg = $('chart'), fig = $('fig'), tip = $('tip');
   const W = fig.clientWidth, H = fig.clientHeight;
-  let pts = history.slice();
+  const info = rebuildInfo;
+  $('history-note').textContent = info && rebuilt.length
+    ? `Rebuilt from your ${inr0.format(info.orders)} orders since ${fmtDay(info.start)}, at each day's closing price.`
+      + (info.noPx.length ? ` No price history for ${info.noPx.join(', ')}, so ${info.noPx.length === 1 ? 'it uses' : 'they use'} your trade prices.` : '')
+      + (info.usAssumed.length ? ` ${info.usAssumed.join(', ')} counted from the start; set “Held since” on ${info.usAssumed.length === 1 ? 'it' : 'them'} if you bought later.` : '')
+    : 'One point is saved each day you open this page. Import your order book to fill in the past.';
+  let pts = chartSeries();
   if (range) { const cut = istDate(new Date(Date.now() - range * 864e5)); pts = pts.filter((p) => p.date >= cut); }
   if (pts.length < 2) {
     svg.innerHTML = '';
@@ -748,7 +847,8 @@ function drawChart() {
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const ticks = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * i) / 3);
   const line = (k) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
-  const dfmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const long = t1 - t0 > 200 * 864e5;
+  const dfmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', long ? { day: 'numeric', month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
   const area = line('value') + `L${x(pts[pts.length - 1].date)},${H - B}L${x(pts[0].date)},${H - B}Z`;
   svg.innerHTML = `
     <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B3A6B" stop-opacity=".16"/><stop offset="1" stop-color="#1B3A6B" stop-opacity="0"/></linearGradient></defs>
@@ -785,7 +885,7 @@ function openStock(list, id) {
   $('ds-tk').value = item ? item.ticker : ''; $('ds-tk').readOnly = Boolean(item);
   $('ds-name').value = item ? item.name : ''; $('ds-sector').value = item ? item.sector : '';
   $('ds-list').value = list; $('ds-qty').value = item ? item.qty : ''; $('ds-avg').value = item ? item.avgCost : '';
-  $('ds-man').value = item && item.manualPrice ? item.manualPrice : ''; $('ds-note').value = item ? item.note : '';
+  $('ds-man').value = item && item.manualPrice ? item.manualPrice : ''; $('ds-note').value = item ? item.note : ''; $('ds-since').value = item && item.since ? item.since : '';
   $('ds-remove').hidden = !item; $('ds-save').textContent = item ? 'Save' : 'Check price and add';
   $('ds-cur').textContent = `(${CUR($('ds-ex').value)})`;
   $('dlg-stock').showModal();
@@ -804,7 +904,7 @@ $('f-stock').addEventListener('submit', async (e) => {
     $('ds-save').disabled = false;
   }
   const base = editing.id ? state[editing.list].find((s) => s.id === editing.id) : { id: `${ex}:${tk}`, exchange: ex, ticker: tk };
-  const item = { ...base, name: name || tk, sector: $('ds-sector').value.trim() || 'Other', qty: +$('ds-qty').value || 0, avgCost: +$('ds-avg').value || 0, manualPrice: +$('ds-man').value || null, note: $('ds-note').value.trim() };
+  const item = { ...base, name: name || tk, sector: $('ds-sector').value.trim() || 'Other', qty: +$('ds-qty').value || 0, avgCost: +$('ds-avg').value || 0, manualPrice: +$('ds-man').value || null, note: $('ds-note').value.trim(), since: $('ds-since').value };
   if (editing.id) state[editing.list] = state[editing.list].filter((s) => s.id !== editing.id);
   state[dest].push(item);
   $('dlg-stock').close(); render(); save(editing.id ? 'Saved' : `Added ${tk}`);
