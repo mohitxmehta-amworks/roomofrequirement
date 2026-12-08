@@ -1,7 +1,7 @@
 // Tracker API. Only reachable after the password check in functions/tracker/_middleware.js.
 //
 //   GET  /tracker/api/state                    -> { state, history }
-//   PUT  /tracker/api/state                    -> save holdings, SIPs and watchlist
+//   PUT  /tracker/api/state                    -> save holdings, SIPs, watchlist, trades and booked P&L
 //   GET  /tracker/api/quotes?s=NSE:TCS,NASDAQ:NVDA -> live prices + USD/INR
 //   GET  /tracker/api/lookup?exchange=NSE&ticker=TCS -> check a ticker has a price before adding it
 //   POST /tracker/api/snapshot                 -> save today's total value (one point per day)
@@ -16,18 +16,22 @@ export const EXCHANGES = {
   NASDAQ: { suffix: "", currency: "USD", market: "US" },
 };
 
-const LIMITS = { holdings: 300, sips: 100, watchlist: 200, historyDays: 3650, symbols: 150 };
+const LIMITS = { holdings: 300, sips: 100, watchlist: 200, trades: 5000, booked: 1000, historyDays: 3650, symbols: 150 };
 const QUOTE_TTL = 120; // seconds a price is cached at the edge
 const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 
-const EMPTY_STATE = { holdings: [], sips: [], watchlist: [], updatedAt: null };
+const EMPTY_STATE = { holdings: [], sips: [], watchlist: [], trades: [], booked: [], updatedAt: null };
 
 // ---------- validation ----------
 const str = (v, max = 80) => String(v ?? "").trim().slice(0, max);
 const num = (v) => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : 0;
+};
+const signed = (v) => {
+  const n = Number(v);
+  return v !== null && v !== "" && v !== undefined && Number.isFinite(n) ? n : null;
 };
 const ticker = (v) => str(v, 24).toUpperCase().replace(/[^A-Z0-9.&_-]/g, "");
 const exchange = (v) => (EXCHANGES[str(v, 8).toUpperCase()] ? str(v, 8).toUpperCase() : null);
@@ -66,12 +70,45 @@ function cleanSip(r) {
   };
 }
 
+// One executed order from a broker's order book.
+function cleanTrade(r) {
+  const ex = exchange(r.exchange);
+  const t = ticker(r.ticker);
+  const side = r.side === "Sell" ? "Sell" : r.side === "Buy" ? "Buy" : null;
+  if (!ex || !t || !side || !isoDate(r.date)) return null;
+  return { id: id(r.id), date: isoDate(r.date), exchange: ex, ticker: t, side, qty: num(r.qty), price: num(r.price), charges: num(r.charges) };
+}
+
+// A sale whose profit or loss is booked. Either priced (sell vs buy average, less charges)
+// or a lump amount taken from a broker statement.
+function cleanBooked(r) {
+  const ex = exchange(r.exchange);
+  const t = ticker(r.ticker);
+  if (!ex || !t) return null;
+  const buyAvg = signed(r.buyAvg);
+  return {
+    id: id(r.id),
+    exchange: ex,
+    ticker: t,
+    date: isoDate(r.date),
+    qty: num(r.qty),
+    sellPrice: num(r.sellPrice),
+    buyAvg: buyAvg !== null && buyAvg >= 0 ? buyAvg : null,
+    charges: num(r.charges),
+    amount: signed(r.amount),
+    source: ["trade", "statement", "manual"].includes(r.source) ? r.source : "manual",
+    note: str(r.note, 200),
+  };
+}
+
 function cleanState(body) {
   const list = (v, fn, max) => (Array.isArray(v) ? v.slice(0, max).map(fn).filter(Boolean) : []);
   return {
     holdings: list(body.holdings, cleanStock, LIMITS.holdings),
     sips: list(body.sips, cleanSip, LIMITS.sips),
     watchlist: list(body.watchlist, cleanStock, LIMITS.watchlist),
+    trades: list(body.trades, cleanTrade, LIMITS.trades),
+    booked: list(body.booked, cleanBooked, LIMITS.booked),
     updatedAt: new Date().toISOString(),
   };
 }

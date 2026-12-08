@@ -156,6 +156,20 @@ label.f small{font-weight:400;color:var(--slate)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .foot{color:var(--slate);font-size:13px;line-height:1.6}
 
+/* booked P&L + order history */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--mist);border-radius:var(--r);padding:12px 14px}
+.kpi small{display:block;font-size:12px;color:var(--slate);margin-bottom:2px}
+.kpi b{font:600 24px/1.2 var(--f-display)}
+.kpi span{display:block;font-size:12px;color:var(--slate);margin-top:2px}
+.side{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:4px}
+.side.Buy{background:var(--mist);color:var(--blue)}.side.Sell{background:#FBF1E6;color:var(--sienna-ink)}
+.need{display:inline-block;border:1px dashed var(--sienna);color:var(--sienna-ink);background:#FBF1E6;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500}
+.src{display:block;font-size:11px;color:var(--slate)}
+.more{margin-top:14px}
+.months{margin-bottom:18px}
+.show-sm{display:none}
+
 @media (max-width:760px){
   .hero-grid{grid-template-columns:1fr}
   .hero{padding-bottom:84px}
@@ -164,6 +178,12 @@ label.f small{font-weight:400;color:var(--slate)}
   .fig{height:220px}
   .brow{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto}
   .hide-sm{display:none}
+  .show-sm{display:inline}
+  #booked td:first-child{white-space:normal}
+  #booked td:first-child .tk{display:block;max-width:20ch}
+  .kpis{grid-template-columns:1fr 1fr}
+  .kpis .kpi:nth-child(3){grid-column:1/-1}
+  .kpi b{font-size:22px}
   .fields{grid-template-columns:1fr}
 }
 </style>
@@ -269,6 +289,46 @@ label.f small{font-weight:400;color:var(--slate)}
     </div>
   </section>
 
+  <section class="card" id="booked" aria-labelledby="booked-h">
+    <div class="card-h">
+      <div><h2 id="booked-h">Booked profit and loss</h2><p class="note" id="booked-note">From stocks you've sold, after selling charges.</p></div>
+      <button class="btn" type="button" id="add-booked">Add a sale</button>
+    </div>
+    <div class="kpis" id="booked-kpis"></div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Stock</th><th class="hide-sm">Sold</th><th class="hide-sm">Qty</th><th class="hide-sm">Sell price</th><th>Buy avg</th><th>Booked ₹</th><th class="hide-sm">Return</th></tr></thead>
+        <tbody id="booked-body"></tbody>
+        <tfoot id="booked-foot"></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="trades" aria-labelledby="trades-h">
+    <div class="card-h">
+      <div><h2 id="trades-h">Order history</h2><p class="note" id="trades-note">—</p></div>
+      <div class="tools">
+        <div class="seg" id="tside" role="group" aria-label="Order type">
+          <button type="button" data-s="All" aria-pressed="true">All</button>
+          <button type="button" data-s="Buy" aria-pressed="false">Buys</button>
+          <button type="button" data-s="Sell" aria-pressed="false">Sells</button>
+        </div>
+        <input class="search" id="tq" type="search" placeholder="Search" aria-label="Search orders">
+      </div>
+    </div>
+    <div class="months">
+      <div class="rows" id="month-rows"></div>
+      <div class="mkeys"><span><s style="background:var(--navy)"></s>Bought</span><span><s style="background:var(--sienna)"></s>Sold</span></div>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Stock</th><th>Date</th><th>Order</th><th class="hide-sm">Qty</th><th class="hide-sm">Price</th><th>Value ₹</th><th class="hide-sm">Charges ₹</th></tr></thead>
+        <tbody id="trade-body"></tbody>
+      </table>
+    </div>
+    <button class="btn more" type="button" id="trades-more" hidden>Show all</button>
+  </section>
+
   <div class="two">
     <section class="card" id="sips" aria-labelledby="sips-h">
       <div class="card-h">
@@ -299,7 +359,7 @@ label.f small{font-weight:400;color:var(--slate)}
   <section class="card" id="data" aria-labelledby="data-h">
     <div class="card-h"><div><h2 id="data-h">Your data</h2><p class="note">Stored privately on your Cloudflare account, never in the website's code.</p></div></div>
     <div class="tools">
-      <button class="btn" type="button" id="imp-csv">Update India holdings from broker CSV</button>
+      <button class="btn" type="button" id="imp-csv">Import broker CSV (holdings or order book)</button>
       <button class="btn" type="button" id="imp-json">Import backup file</button>
       <button class="btn" type="button" id="exp-json">Download backup</button>
       <input type="file" id="file" accept=".csv,.json,text/csv,application/json" hidden>
@@ -344,6 +404,27 @@ label.f small{font-weight:400;color:var(--slate)}
   </div>
 </form></dialog>
 
+<dialog id="dlg-booked"><form method="dialog" id="f-booked">
+  <h3 id="db-title">Sale</h3>
+  <div class="fields">
+    <label class="f">Ticker<input id="db-tk" autocomplete="off" required></label>
+    <label class="f">Exchange<select id="db-ex"><option>NSE</option><option>BSE</option><option>NASDAQ</option><option>NYSE</option></select></label>
+    <label class="f">Sold on<input id="db-date" type="date"></label>
+    <label class="f">Quantity sold<input id="db-qty" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Sell price <small class="db-cur">(₹)</small></span><input id="db-sell" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Buy average <small class="db-cur">(₹)</small></span><input id="db-buy" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Selling charges <small class="db-cur">(₹)</small></span><input id="db-chg" type="number" min="0" step="any" inputmode="decimal"></label>
+    <label class="f"><span>Or booked amount <small>(₹, if you only know the total)</small></span><input id="db-amt" type="number" step="any" inputmode="decimal"></label>
+    <label class="f full">Note<input id="db-note" maxlength="200"></label>
+  </div>
+  <p class="muted" id="db-hint" style="font-size:13px"></p>
+  <p class="msg" id="db-msg" role="alert"></p>
+  <div class="dlg-actions">
+    <button class="btn danger" type="button" id="db-remove">Remove</button>
+    <div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </div>
+</form></dialog>
+
 <dialog id="dlg-import"><form method="dialog" id="f-import">
   <h3 id="di-title">Import</h3>
   <div class="preview" id="di-body"></div>
@@ -356,7 +437,9 @@ label.f small{font-weight:400;color:var(--slate)}
 {
 // ---------- state ----------
 const API = '/tracker/api';
-let state = { holdings: [], sips: [], watchlist: [] };
+let state = { holdings: [], sips: [], watchlist: [], trades: [], booked: [] };
+const norm = (s) => ({ holdings: [], sips: [], watchlist: [], ...s, trades: (s && s.trades) || [], booked: (s && s.booked) || [] });
+let tradeSide = 'All', tradeQuery = '', tradesAll = false;
 let history = [];
 let exchanges = {};
 let quotes = {}, fx = null, quotesAt = null;
@@ -391,7 +474,7 @@ let saveTimer;
 function save(msg = 'Saved') {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
-    try { const d = await api('/state', { method: 'PUT', body: JSON.stringify(state) }); state = d.state; toast(msg); render(); }
+    try { const d = await api('/state', { method: 'PUT', body: JSON.stringify(state) }); state = norm(d.state); toast(msg); render(); }
     catch (e) { toast('Could not save: ' + e.message); }
   }, 250);
 }
@@ -456,13 +539,29 @@ function totals() {
   return t;
 }
 
+// Booked P&L for one sale, in rupees. A statement amount wins; otherwise
+// (sell − buy average) × qty − selling charges. Null when the buy price is unknown.
+const fyOf = (d) => { if (!d) return null; const y = +d.slice(0, 4), m = +d.slice(5, 7); const s = m >= 4 ? y : y - 1; return `FY ${s}-${String((s + 1) % 100).padStart(2, '0')}`; };
+function bookedRows() {
+  return state.booked.map((b) => {
+    const rate = MARKET(b.exchange) === 'US' ? (fx ? fx.rate : null) : 1;
+    const native = b.amount != null ? null : b.buyAvg != null ? (b.sellPrice - b.buyAvg) * b.qty - b.charges : null;
+    const pl = b.amount != null ? b.amount : native != null && rate != null ? native * rate : null;
+    const cost = b.buyAvg != null && rate != null ? b.buyAvg * b.qty * rate : null;
+    return { ...b, pl, cost, plPct: pl != null && cost ? (pl / cost) * 100 : null, fy: fyOf(b.date) };
+  }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+}
+function bookedTotal() { return bookedRows().reduce((s, r) => s + (r.pl || 0), 0); }
+
 // ---------- rendering ----------
 function render() {
   const t = totals();
   const has = state.holdings.length > 0;
   $('total').textContent = has ? rs(t.value) : '₹0';
   const pl = t.value - t.invested;
-  $('gain').innerHTML = has ? `<span class="pill"><span class="${pl < 0 ? 'down' : 'up'} num">${srs(pl)} · ${pct(t.invested ? (pl / t.invested) * 100 : 0)}</span> unrealised</span>` : 'Import your holdings or add a stock to begin.';
+  const bk = bookedTotal();
+  $('gain').innerHTML = has ? `<span class="pill"><span class="${pl < 0 ? 'down' : 'up'} num">${srs(pl)} · ${pct(t.invested ? (pl / t.invested) * 100 : 0)}</span> unrealised</span>`
+    + (state.booked.length ? `<span class="pill"><span class="${bk < 0 ? 'down' : 'up'} num">${srs(bk)}</span> booked</span>` : '') : 'Import your holdings or add a stock to begin.';
   const dayPct = t.prevValue ? (t.day / t.prevValue) * 100 : 0;
   $('today').textContent = has ? `${srs(t.day)} (${pct(dayPct)})` : '—';
   $('today').className = 'num ' + ({ up: 'up', down: 'down' }[tone(t.day)] || '');
@@ -473,7 +572,7 @@ function render() {
   $('splitbar').innerHTML = mk.map((x) => `<i style="width:${x.p}%;background:${x.m === 'India' ? '#E6EDF6' : 'var(--sienna)'}"></i>`).join('');
   $('legend').innerHTML = mk.map((x) => `<div><s style="background:${x.m === 'India' ? '#E6EDF6' : 'var(--sienna)'}"></s><span>${x.m}<small>${x.p.toFixed(1)}%</small></span><b class="num">${rs(x.v)}</b></div>`).join('');
 
-  renderSectors(t); renderMovers(t); renderHoldings(t); renderSips(); renderWatch(); drawChart();
+  renderSectors(t); renderMovers(t); renderHoldings(t); renderBooked(t); renderTrades(); renderSips(); renderWatch(); drawChart();
   $('sector-list').innerHTML = [...new Set([...state.holdings, ...state.watchlist].map((h) => h.sector).filter(Boolean))].sort().map((s) => `<option value="${esc(s)}">`).join('');
 }
 
@@ -521,6 +620,78 @@ function renderHoldings(t) {
   const sv = rows.reduce((s, r) => s + (r.value || 0), 0), sp = rows.reduce((s, r) => s + (r.pl || 0), 0), si = rows.reduce((s, r) => s + (r.invested || 0), 0);
   $('hold-foot').innerHTML = rows.length ? `<tr><td>${rows.length} holdings${market !== 'All' ? ' in ' + market : ''}</td><td class="hide-sm"></td><td class="hide-sm"></td><td></td><td></td><td class="num">${rs(sv)}</td><td class="num hide-sm">${t.value ? ((sv / t.value) * 100).toFixed(1) + '%' : ''}</td><td class="num ${tone(sp)}">${srs(sp)}</td><td class="num ${tone(sp)}">${si ? pct((sp / si) * 100) : ''}</td></tr>` : '';
   $('hold-note').textContent = state.holdings.some((h) => h.manualPrice) ? 'Tap a row to edit it. * manual price.' : 'Tap a row to edit it.';
+}
+
+const fmtDay = (s) => (s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }) : '—');
+const priceFmt = (ex, v) => CUR(ex) + nat2(ex).format(v);
+
+function renderBooked(t) {
+  const rows = bookedRows();
+  const total = rows.reduce((s, r) => s + (r.pl || 0), 0);
+  const fyNow = fyOf(istDate());
+  const thisFy = rows.filter((r) => r.fy === fyNow).reduce((s, r) => s + (r.pl || 0), 0);
+  const unreal = t.value - t.invested;
+  const missing = rows.filter((r) => r.pl == null);
+  const byFy = {}; for (const r of rows) if (r.pl != null && r.fy) byFy[r.fy] = (byFy[r.fy] || 0) + r.pl;
+  const fyLine = Object.entries(byFy).sort((a, b) => b[0].localeCompare(a[0])).map(([k, v]) => `${k} ${srs(v)}`).join(' · ');
+  $('booked-kpis').innerHTML = rows.length ? `
+    <div class="kpi"><small>Booked, all time</small><b class="num ${tone(total)}">${srs(total)}</b><span>${rows.length} sale${rows.length === 1 ? '' : 's'}${missing.length ? `, ${missing.length} not priced yet` : ''}</span></div>
+    <div class="kpi"><small>Booked this year (${esc(fyNow)})</small><b class="num ${tone(thisFy)}">${srs(thisFy)}</b><span>April to March</span></div>
+    <div class="kpi"><small>Booked plus unrealised</small><b class="num ${tone(total + unreal)}">${srs(total + unreal)}</b><span>${state.holdings.length ? `${srs(unreal)} still on paper` : 'No holdings priced'}</span></div>` : '';
+  $('booked-note').textContent = (fyLine ? `By year: ${fyLine}. ` : 'From stocks you’ve sold, after selling charges. ')
+    + (missing.length ? `${[...new Set(missing.map((r) => r.ticker))].join(', ')} need${missing.length === 1 ? 's' : ''} a buy price; tap the row to add it.` : '');
+  const srcLabel = { trade: 'order book', statement: 'broker statement', manual: 'added by hand' };
+  $('booked-body').innerHTML = rows.length ? rows.map((r) => `
+    <tr tabindex="0" data-bid="${esc(r.id)}">
+      <td><span class="nm">${esc(r.ticker)}</span><span class="tk">${r.date ? `<span class="show-sm">${fmtDay(r.date)} · </span>` : ''}${esc(r.exchange)} · ${srcLabel[r.source] || ''}${r.note ? ' · ' + esc(r.note) : ''}</span></td>
+      <td class="num hide-sm">${r.date ? fmtDay(r.date) : '—'}</td>
+      <td class="num hide-sm">${r.amount != null && !r.qty ? '—' : inr0.format(r.qty)}</td>
+      <td class="num hide-sm">${r.sellPrice ? priceFmt(r.exchange, r.sellPrice) : '—'}</td>
+      <td class="num">${r.buyAvg != null ? priceFmt(r.exchange, r.buyAvg) : r.amount != null ? '—' : '<span class="need">Add buy price</span>'}</td>
+      <td class="num ${tone(r.pl)}">${r.pl != null ? srs(r.pl) : '—'}</td>
+      <td class="num hide-sm ${tone(r.plPct)}">${r.plPct != null ? pct(r.plPct) : '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="nodata">No sales yet. Import your broker’s order book below, or add a sale.</td></tr>';
+  $('booked-foot').innerHTML = rows.length ? `<tr><td>Total</td><td class="hide-sm"></td><td class="hide-sm"></td><td class="hide-sm"></td><td></td><td class="num ${tone(total)}">${srs(total)}</td><td class="hide-sm"></td></tr>` : '';
+}
+
+function renderTrades() {
+  const all = state.trades.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const rows = all.filter((r) => tradeSide === 'All' || r.side === tradeSide).filter((r) => !tradeQuery || r.ticker.toLowerCase().includes(tradeQuery));
+  const rate = (r) => (MARKET(r.exchange) === 'US' ? (fx ? fx.rate : 0) : 1);
+  const val = (r) => r.qty * r.price * rate(r);
+  if (!all.length) {
+    $('trades-note').textContent = 'Import the order book CSV from your broker to see every buy and sell here.';
+    $('month-rows').innerHTML = ''; $('trade-body').innerHTML = '<tr><td colspan="7" class="nodata">No orders yet.</td></tr>';
+    $('trades-more').hidden = true; document.querySelector('#trades .mkeys').hidden = true; return;
+  }
+  document.querySelector('#trades .mkeys').hidden = false;
+  const bought = rows.filter((r) => r.side === 'Buy').reduce((s, r) => s + val(r), 0);
+  const sold = rows.filter((r) => r.side === 'Sell').reduce((s, r) => s + val(r), 0);
+  const charges = rows.reduce((s, r) => s + r.charges * rate(r), 0);
+  const first = all[all.length - 1].date, last = all[0].date;
+  $('trades-note').textContent = `${rows.length} order${rows.length === 1 ? '' : 's'}, ${fmtDay(first)} to ${fmtDay(last)}. Bought ${compact(bought)}, sold ${compact(sold)}, ${rs(charges)} in charges.`;
+  // money in and out by month, newest first, last 12 months with activity
+  const by = {};
+  for (const r of rows) { const m = r.date.slice(0, 7); const o = by[m] || (by[m] = { Buy: 0, Sell: 0 }); o[r.side] += val(r); }
+  const months = Object.entries(by).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
+  const max = Math.max(1, ...months.map(([, o]) => o.Buy + o.Sell));
+  const mlab = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  $('month-rows').innerHTML = months.map(([m, o]) => `
+    <div class="brow"><span class="lab">${mlab(m)}</span>
+      <span class="track" style="width:${((o.Buy + o.Sell) / max) * 100}%" title="${mlab(m)}: bought ${rs(o.Buy)}, sold ${rs(o.Sell)}">
+        <i style="width:${(o.Buy / (o.Buy + o.Sell || 1)) * 100}%;background:var(--navy)"></i><i style="width:${(o.Sell / (o.Buy + o.Sell || 1)) * 100}%;background:var(--sienna)"></i></span>
+      <span class="val num">${compact(o.Buy)}${o.Sell ? `<small>sold ${compact(o.Sell)}</small>` : ''}</span></div>`).join('');
+  const shown = tradesAll ? rows : rows.slice(0, 15);
+  $('trade-body').innerHTML = shown.length ? shown.map((r) => `
+    <tr><td><span class="nm">${esc(r.ticker)}</span><span class="tk">${esc(r.exchange)}</span></td>
+      <td class="num">${fmtDay(r.date)}</td>
+      <td><span class="side ${r.side}">${r.side}</span></td>
+      <td class="num hide-sm">${inr0.format(r.qty)}</td>
+      <td class="num hide-sm">${priceFmt(r.exchange, r.price)}</td>
+      <td class="num">${rs(val(r))}</td>
+      <td class="num hide-sm muted">${nat2('NSE').format(r.charges * rate(r))}</td></tr>`).join('') : '<tr><td colspan="7" class="nodata">Nothing matches.</td></tr>';
+  $('trades-more').hidden = rows.length <= 15;
+  $('trades-more').textContent = tradesAll ? 'Show fewer' : `Show all ${rows.length}`;
 }
 
 function sipRows() {
@@ -664,12 +835,136 @@ $('f-sip').addEventListener('submit', (e) => {
 });
 $('dp-remove').addEventListener('click', () => { state.sips = state.sips.filter((s) => s.id !== editingSip); $('dlg-sip').close(); render(); save('SIP removed'); });
 
+let editingBooked = null;
+function openBooked(id) {
+  const b = id ? state.booked.find((x) => x.id === id) : null; editingBooked = id;
+  $('db-title').textContent = b ? `Sale: ${b.ticker}` : 'Add a sale';
+  $('db-tk').value = b ? b.ticker : ''; $('db-tk').readOnly = Boolean(b && b.source === 'trade');
+  $('db-ex').value = b ? b.exchange : 'NSE'; $('db-ex').disabled = Boolean(b && b.source === 'trade');
+  $('db-date').value = b ? b.date : ''; $('db-qty').value = b ? b.qty || '' : '';
+  $('db-sell').value = b && b.sellPrice ? b.sellPrice : ''; $('db-buy').value = b && b.buyAvg != null ? b.buyAvg : '';
+  $('db-chg').value = b && b.charges ? b.charges : ''; $('db-amt').value = b && b.amount != null ? b.amount : '';
+  $('db-note').value = b ? b.note : ''; $('db-msg').textContent = '';
+  $('db-hint').textContent = b && b.source === 'trade' ? 'From your order book. Add the average price you paid if it’s missing; your contract notes or the broker’s P&L report will have it.'
+    : b && b.source === 'statement' ? 'Taken from the Realized Profit / Loss column of your broker’s holdings statement.' : '';
+  document.querySelectorAll('.db-cur').forEach((e) => (e.textContent = `(${CUR($('db-ex').value)})`));
+  $('db-remove').hidden = !b;
+  $('dlg-booked').showModal();
+  if (b && b.buyAvg == null && b.amount == null) $('db-buy').focus();
+}
+$('db-ex').addEventListener('change', () => document.querySelectorAll('.db-cur').forEach((e) => (e.textContent = `(${CUR($('db-ex').value)})`)));
+$('f-booked').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const tk = $('db-tk').value.trim().toUpperCase();
+  if (!tk) { $('db-msg').textContent = 'Type a ticker.'; return; }
+  const amt = $('db-amt').value.trim(), buy = $('db-buy').value.trim();
+  if (!amt && !($('db-qty').value && $('db-sell').value)) { $('db-msg').textContent = 'Add the quantity and sell price, or a booked amount.'; return; }
+  const base = editingBooked ? state.booked.find((x) => x.id === editingBooked) : { id: 'mn:' + crypto.randomUUID().slice(0, 18), source: 'manual' };
+  const item = { ...base, ticker: tk, exchange: $('db-ex').value, date: $('db-date').value, qty: +$('db-qty').value || 0, sellPrice: +$('db-sell').value || 0,
+    buyAvg: buy === '' ? null : +buy, charges: +$('db-chg').value || 0, amount: amt === '' ? null : +amt, note: $('db-note').value.trim() };
+  state.booked = state.booked.filter((x) => x.id !== editingBooked).concat(item);
+  $('dlg-booked').close(); render(); save();
+});
+$('db-remove').addEventListener('click', () => { state.booked = state.booked.filter((x) => x.id !== editingBooked); $('dlg-booked').close(); render(); save('Sale removed'); });
+
 // ---------- import / export ----------
 let pendingImport = null, fileMode = null;
+// Quote-aware CSV: brokers wrap every field in quotes.
+function csvParse(text) {
+  const out = []; let row = [], cell = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); out.push(row); }
+  return out.filter((r) => r.some((c) => c.trim()));
+}
 function csvRows(text) {
-  const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
-  const head = lines.shift().split(',').map((h) => h.trim().toLowerCase());
-  return lines.map((l) => { const c = l.split(','); return Object.fromEntries(head.map((h, i) => [h, (c[i] || '').trim()])); });
+  const rows = csvParse(text);
+  const head = (rows.shift() || []).map((h) => h.trim().toLowerCase());
+  return { head, rows: rows.map((c) => Object.fromEntries(head.map((h, i) => [h, (c[i] || '').trim()]))) };
+}
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+function parseDay(s) {
+  s = (s || '').trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{1,2})[-\s/]([A-Za-z]{3})[A-Za-z]*[-\s/](\d{2,4})$/)) && MON[m[2].toLowerCase()]) {
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return `${y}-${String(MON[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+const n = (v) => +String(v || '').replace(/[,₹\s]/g, '') || 0;
+
+// What did the shares sold cost? Replay the order history up to the sale (average-cost method,
+// as brokers book it). If the history explains every share sold, use that average. If not, the
+// shares were bought before the history starts (or allotted in an IPO, which never shows in an
+// order book): fall back to the holding's average cost if some are still held, else unknown.
+function costFor(sell, trades) {
+  const mine = trades.filter((t) => t.ticker === sell.ticker && MARKET(t.exchange) === MARKET(sell.exchange))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.side === 'Buy' ? -1 : 1));
+  let q = 0, avg = 0;
+  for (const t of mine) {
+    if (t.date > sell.date || (t.side === 'Sell' && t.date === sell.date)) break;
+    if (t.side === 'Buy') { avg = (q * avg + t.qty * t.price) / (q + t.qty); q += t.qty; }
+    else q = Math.max(0, q - t.qty);
+  }
+  if (q > 0 && q + 1e-9 >= sell.qty) return { avg, how: 'order history' };
+  const h = state.holdings.find((x) => MARKET(x.exchange) === MARKET(sell.exchange) && x.ticker === sell.ticker && x.qty > 0 && x.avgCost > 0);
+  if (h) return { avg: h.avgCost, how: 'holding\u2019s average cost' };
+  return null;
+}
+
+function importOrderBook(name, rows) {
+  const seenRef = {};
+  const trades = rows.map((r) => {
+    const side = /^s/i.test(r['action'] || r['buy/sell'] || r['type'] || '') ? 'Sell' : /^b/i.test(r['action'] || r['buy/sell'] || r['type'] || '') ? 'Buy' : null;
+    const ref = r['order ref.'] || r['order ref'] || r['order id'] || '';
+    const ticker = (r['stock'] || r['symbol'] || '').toUpperCase().replace(/[^A-Z0-9.&_-]/g, '');
+    const date = parseDay(r['date'] || r['trade date']);
+    const ex = (r['exchange'] || 'NSE').toUpperCase();
+    if (!side || !ticker || !date) return null;
+    const qty = n(r['qty'] || r['quantity']), price = n(r['price']);
+    const base = ref ? 'ob:' + ref : `ob:${date}:${ticker}:${side}:${qty}:${price}`;
+    seenRef[base] = (seenRef[base] || 0) + 1;
+    return { id: (seenRef[base] > 1 ? `${base}#${seenRef[base]}` : base).slice(0, 40), date, exchange: ['NSE', 'BSE', 'NASDAQ', 'NYSE'].includes(ex) ? ex : 'NSE', ticker, side, qty, price,
+      charges: n(r['brokerage incl. taxes'] || r['total charges'] || r['charges']) };
+  }).filter(Boolean);
+  if (!trades.length) throw new Error('No orders with Date, Stock, Action, Qty and Price found.');
+  const have = new Set(state.trades.map((t) => t.id));
+  const fresh = trades.filter((t) => !have.has(t.id));
+  const allTrades = state.trades.concat(fresh);
+  const haveBooked = new Set(state.booked.map((b) => b.id));
+  // One booked row per stock per day: orders that fill in pieces become a single sale.
+  const bkId = (t) => `bk:${t.ticker}:${t.date}`.slice(0, 40);
+  const groups = {};
+  for (const t of allTrades) if (t.side === 'Sell' && !haveBooked.has(bkId(t))) (groups[bkId(t)] || (groups[bkId(t)] = [])).push(t);
+  const newBooked = Object.entries(groups).map(([id, ts]) => {
+    const qty = ts.reduce((s, t) => s + t.qty, 0);
+    const sale = { ...ts[0], qty, price: ts.reduce((s, t) => s + t.qty * t.price, 0) / qty, charges: ts.reduce((s, t) => s + t.charges, 0) };
+    const c = costFor(sale, allTrades);
+    return { entry: { id, exchange: sale.exchange, ticker: sale.ticker, date: sale.date, qty, sellPrice: Math.round(sale.price * 100) / 100, buyAvg: c ? Math.round(c.avg * 100) / 100 : null,
+      charges: Math.round(sale.charges * 100) / 100, amount: null, source: 'trade', note: ts.length > 1 ? `${ts.length} orders` : '' }, how: c && c.how };
+  }).sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+  const soldTickers = new Set(newBooked.map((b) => b.entry.ticker));
+  const dropStatements = state.booked.filter((b) => b.source === 'statement' && soldTickers.has(b.ticker));
+  const val = (side) => fresh.filter((t) => t.side === side).reduce((s, t) => s + t.qty * t.price, 0);
+  const dates = trades.map((t) => t.date).sort();
+  const line = (b) => { const e = b.entry; const pl = e.buyAvg != null ? (e.sellPrice - e.buyAvg) * e.qty - e.charges : null;
+    return `<li><b>${esc(e.ticker)}</b>: ${inr0.format(e.qty)} sold ${fmtDay(e.date)} at ${priceFmt(e.exchange, e.sellPrice)}. ${pl != null ? `Cost from your ${b.how} (${priceFmt(e.exchange, e.buyAvg)}), so <span class="${tone(pl)}">${srs(pl)}</span>.` : '<span class="need">Buy price needed</span> (bought before the history starts, or an IPO allotment).'}</li>`; };
+  previewImport('Import order book', `<p>${esc(name)}: ${trades.length} orders, ${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}.</p>
+    <ul><li>${fresh.length} new${trades.length - fresh.length ? `, ${trades.length - fresh.length} already here and skipped` : ''}</li>
+    ${fresh.length ? `<li>Bought ${rs(val('Buy'))}, sold ${rs(val('Sell'))}</li>` : ''}</ul>
+    ${newBooked.length ? `<p style="margin-top:8px">Sales to book:</p><ul>${newBooked.map(line).join('')}</ul>` : ''}
+    ${dropStatements.length ? `<p class="muted" style="margin-top:8px">Replaces the statement figure for ${dropStatements.map((b) => esc(b.ticker)).join(', ')} so it isn’t counted twice.</p>` : ''}
+    <p class="muted" style="margin-top:8px">Holdings aren’t changed. Your holdings CSV stays the source for what you own.</p>`,
+    () => { state.trades = allTrades; state.booked = state.booked.filter((b) => !dropStatements.includes(b)).concat(newBooked.map((b) => b.entry));
+      render(); save(`Added ${fresh.length} orders`); });
 }
 function previewImport(title, html, apply) { $('di-title').textContent = title; $('di-body').innerHTML = html; pendingImport = apply; $('dlg-import').showModal(); }
 $('file').addEventListener('change', async () => {
@@ -678,24 +973,38 @@ $('file').addEventListener('change', async () => {
   try {
     if (fileMode === 'json') {
       const d = JSON.parse(text);
-      const next = { holdings: d.holdings || [], sips: d.sips || [], watchlist: d.watchlist || [] };
-      previewImport('Import backup', `<p>This replaces what's here with:</p><ul><li>${next.holdings.length} holdings</li><li>${next.sips.length} SIPs</li><li>${next.watchlist.length} watchlist stocks</li></ul>${d.history ? `<p>…and ${d.history.length} days of history.</p>` : ''}`,
-        async () => { state = next; await api('/state', { method: 'PUT', body: JSON.stringify(state) }).then((r) => (state = r.state));
+      const next = { holdings: d.holdings || [], sips: d.sips || [], watchlist: d.watchlist || [],
+        trades: Array.isArray(d.trades) ? d.trades : state.trades, booked: Array.isArray(d.booked) ? d.booked : state.booked };
+      previewImport('Import backup', `<p>This replaces what's here with:</p><ul><li>${next.holdings.length} holdings</li><li>${next.sips.length} SIPs</li><li>${next.watchlist.length} watchlist stocks</li>`
+        + (Array.isArray(d.trades) ? `<li>${next.trades.length} orders and ${next.booked.length} booked sales</li>` : '') + `</ul>${d.history ? `<p>…and ${d.history.length} days of history.</p>` : ''}`
+        + (Array.isArray(d.trades) ? '' : '<p class="muted">The file has no order history, so the orders and booked sales already here are kept.</p>'),
+        async () => { state = next; await api('/state', { method: 'PUT', body: JSON.stringify(state) }).then((r) => (state = norm(r.state)));
           if (Array.isArray(d.history)) for (const h of d.history) await api('/snapshot', { method: 'POST', body: JSON.stringify(h) }).catch(() => {});
           const s = await api('/state'); history = s.history; toast('Imported'); loadQuotes(); });
     } else {
-      const rows = csvRows(text).map((r) => ({ ticker: (r['symbol'] || '').toUpperCase(), qty: +r['qty'] || 0, avg: +(r['avg.price'] || r['avg price'] || r['avg. price'] || 0) })).filter((r) => r.ticker);
+      const parsed = csvRows(text);
+      if (parsed.head.some((h) => h.startsWith('order ref')) || (parsed.head.includes('action') && parsed.head.includes('price'))) { importOrderBook(f.name, parsed.rows); return; }
+      const rows = parsed.rows.map((r) => ({ ticker: (r['symbol'] || '').toUpperCase(), qty: n(r['qty']), avg: n(r['avg.price'] || r['avg price'] || r['avg. price']),
+        realized: r['realized profit / loss'] != null && r['realized profit / loss'] !== '' ? Number(String(r['realized profit / loss']).replace(/[,₹\s]/g, '')) || 0 : 0 })).filter((r) => r.ticker);
       if (!rows.length) throw new Error('No rows with Symbol, Qty and Avg.Price found.');
+      // Realised P&L the broker already booked on stocks you still hold part of. Skip any stock whose
+      // sales are already here from the order book, so nothing is counted twice.
+      const fromTrades = new Set(state.booked.filter((b) => b.source !== 'statement').map((b) => b.ticker));
+      const stmts = rows.filter((r) => r.realized && !fromTrades.has(r.ticker));
       const india = state.holdings.filter((h) => MARKET(h.exchange) === 'India');
       const seen = new Set(rows.map((r) => r.ticker));
       const updated = rows.filter((r) => india.some((h) => h.ticker === r.ticker));
       const added = rows.filter((r) => !india.some((h) => h.ticker === r.ticker));
       const gone = india.filter((h) => !seen.has(h.ticker));
-      previewImport('Update India holdings', `<p>From ${esc(f.name)}:</p><ul><li>${updated.length} updated</li><li>${added.length} new${added.length ? ': ' + added.map((r) => esc(r.ticker)).join(', ') : ''}</li><li>${gone.length} not in the file, will be removed${gone.length ? ': ' + gone.map((h) => esc(h.ticker)).join(', ') : ''}</li></ul><p class="muted">US holdings, SIPs and the watchlist aren't touched.</p>`,
+      previewImport('Update India holdings', `<p>From ${esc(f.name)}:</p><ul><li>${updated.length} updated</li><li>${added.length} new${added.length ? ': ' + added.map((r) => esc(r.ticker)).join(', ') : ''}</li><li>${gone.length} not in the file, will be removed${gone.length ? ': ' + gone.map((h) => esc(h.ticker)).join(', ') : ''}</li>${stmts.length ? `<li>Booked profit or loss from the statement: ${stmts.map((r) => `${esc(r.ticker)} <span class="${tone(r.realized)}">${srs(r.realized)}</span>`).join(', ')}</li>` : ''}</ul><p class="muted">US holdings, SIPs and the watchlist aren't touched.</p>`,
         () => { const keep = state.holdings.filter((h) => MARKET(h.exchange) === 'US' || seen.has(h.ticker));
           for (const r of rows) { const h = keep.find((x) => MARKET(x.exchange) === 'India' && x.ticker === r.ticker);
             if (h) { h.qty = r.qty; h.avgCost = r.avg; } else keep.push({ id: 'NSE:' + r.ticker, exchange: 'NSE', ticker: r.ticker, name: r.ticker, sector: 'Other', qty: r.qty, avgCost: r.avg, manualPrice: null, note: '' }); }
-          state.holdings = keep; render(); save('India holdings updated'); loadQuotes(); });
+          state.holdings = keep;
+          for (const r of stmts) { const id = ('st:' + r.ticker).slice(0, 40); const old = state.booked.find((b) => b.id === id);
+            const e = { id, exchange: 'NSE', ticker: r.ticker, date: old ? old.date : '', qty: 0, sellPrice: 0, buyAvg: null, charges: 0, amount: Math.round(r.realized * 100) / 100, source: 'statement', note: old ? old.note : '' };
+            state.booked = state.booked.filter((b) => b.id !== id).concat(e); }
+          render(); save('India holdings updated'); loadQuotes(); });
     }
   } catch (err) { toast('Could not read that file: ' + err.message); }
 });
@@ -723,13 +1032,19 @@ $('sip-body').addEventListener('keydown', rowOpen('tr[data-sip]', (tr) => openSi
 document.querySelectorAll('#hold-head button').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.k; sort = { k, dir: sort.k === k ? -sort.dir : k === 'name' ? 1 : -1 }; render(); }));
 const segs = (id, attr, set) => $(id).querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $(id).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); set(b.dataset[attr]); render(); }));
 segs('market', 'm', (v) => (market = v));
+segs('tside', 's', (v) => (tradeSide = v));
+$('tq').addEventListener('input', (e) => { tradeQuery = e.target.value.trim().toLowerCase(); renderTrades(); });
+$('trades-more').addEventListener('click', () => { tradesAll = !tradesAll; renderTrades(); });
+$('add-booked').addEventListener('click', () => openBooked(null));
+$('booked-body').addEventListener('click', rowOpen('tr[data-bid]', (tr) => openBooked(tr.dataset.bid)));
+$('booked-body').addEventListener('keydown', rowOpen('tr[data-bid]', (tr) => openBooked(tr.dataset.bid)));
 segs('range', 'r', (v) => (range = +v));
 $('q').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); render(); });
 const ro = new ResizeObserver(() => drawChart()); ro.observe($('fig'));
 setInterval(() => { if (document.visibilityState === 'visible') loadQuotes(); }, 5 * 60 * 1000);
 
 (async () => {
-  try { const d = await api('/state'); state = d.state || state; history = d.history || []; exchanges = d.exchanges || {}; }
+  try { const d = await api('/state'); state = norm(d.state || state); history = d.history || []; exchanges = d.exchanges || {}; }
   catch (e) { $('stamp').textContent = 'Could not load your data'; }
   render();
   loadQuotes();
