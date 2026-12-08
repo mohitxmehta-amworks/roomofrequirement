@@ -1,6 +1,7 @@
 // Tracker API. Only reachable after the password check in functions/tracker/_middleware.js.
 //
 //   GET  /tracker/api/state                    -> { state, history }
+//   GET  /tracker/api/prices?s=..&from=..     -> daily closes since a date (rebuilds value over time)
 //   PUT  /tracker/api/state                    -> save holdings, SIPs, watchlist, trades and booked P&L
 //   GET  /tracker/api/quotes?s=NSE:TCS,NASDAQ:NVDA -> live prices + USD/INR
 //   GET  /tracker/api/lookup?exchange=NSE&ticker=TCS -> check a ticker has a price before adding it
@@ -52,6 +53,7 @@ function cleanStock(r) {
     avgCost: num(r.avgCost),
     manualPrice: r.manualPrice === null || r.manualPrice === "" || r.manualPrice === undefined ? null : num(r.manualPrice) || null,
     note: str(r.note, 200),
+    since: isoDate(r.since),
   };
 }
 
@@ -255,6 +257,77 @@ async function handleLookup(url, env) {
   return json({ exchange: ex, ticker: t, ...q });
 }
 
+// ---------- daily price history (for rebuilding value over time) ----------
+// Daily closes since `from` for each key, plus USD/INR. Indian keys fall back to the BSE
+// listing when the NSE one has no data. The whole answer is cached for six hours under one
+// key, so a page load costs at most a few outbound requests.
+const HISTORY_TTL = 6 * 3600;
+const istDay = (ts) => new Date((ts + 19800) * 1000).toISOString().slice(0, 10);
+
+async function sparkHistory(symbols, diag) {
+  const data = await yahooGet(`/v8/finance/spark?symbols=${symbols.map(encodeURIComponent).join(",")}&range=2y&interval=1d`, diag);
+  const out = {};
+  if (!data || typeof data !== "object") return out;
+  for (const sym of symbols) {
+    const d = data[sym];
+    if (!d || !Array.isArray(d.timestamp) || !Array.isArray(d.close)) continue;
+    const pts = [];
+    d.timestamp.forEach((ts, i) => { if (Number.isFinite(d.close[i])) pts.push([istDay(ts), Math.round(d.close[i] * 100) / 100]); });
+    if (pts.length) out[sym] = pts;
+  }
+  return out;
+}
+
+function mockHistory(env, keys, from) {
+  // local testing only: a gentle random walk ending at the mock quote
+  const all = JSON.parse(env.TRACKER_MOCK_DATA || "{}");
+  const series = {};
+  const days = [];
+  for (let t = Date.parse(from); t <= Date.now(); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
+  for (const k of keys) {
+    const q = k === "FX:USDINR" ? { price: 92 } : all[k];
+    if (!q) continue;
+    let p = q.price, seed = [...k].reduce((s, c) => s + c.charCodeAt(0), 0);
+    const pts = [];
+    for (let i = days.length - 1; i >= 0; i--) { pts.push([days[i], Math.round(p * 100) / 100]); seed = (seed * 9301 + 49297) % 233280; p = p / (1 + (seed / 233280 - 0.49) * 0.03); }
+    series[k] = pts.reverse();
+  }
+  return series;
+}
+
+async function handlePrices(url, env) {
+  const keys = [...new Set(str(url.searchParams.get("s"), 6000).split(",").map((s) => s.trim()).filter(Boolean))]
+    .map((k) => { const [ex, t] = k.split(":"); return exchange(ex) && ticker(t) ? `${exchange(ex)}:${ticker(t)}` : null; })
+    .filter(Boolean).slice(0, LIMITS.symbols);
+  const from = isoDate(url.searchParams.get("from")) || new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const all = [...keys, "FX:USDINR"];
+  if (env.TRACKER_MOCK_QUOTES === "1") return json({ series: mockHistory(env, all, from), diag: [] });
+
+  const cacheKey = new Request(`https://tracker-quote-cache.internal/h/${encodeURIComponent(from + "|" + all.slice().sort().join(","))}`);
+  try { const hit = await caches.default.match(cacheKey); if (hit) return json(await hit.json()); } catch {}
+
+  const diag = [];
+  const symOf = Object.fromEntries(all.map((k) => [k, yahooSymbol(k)]).filter(([, s]) => s));
+  const syms = [...new Set(Object.values(symOf))];
+  const bySym = {};
+  for (let i = 0; i < syms.length; i += SPARK_BATCH) Object.assign(bySym, await sparkHistory(syms.slice(i, i + SPARK_BATCH), diag));
+  // Indian stocks with no NSE history: try the BSE listing
+  const retry = all.filter((k) => k.startsWith("NSE:") && !bySym[symOf[k]]);
+  const alt = Object.fromEntries(retry.map((k) => [k, yahooSymbol("BSE:" + k.slice(4))]));
+  const altVals = Object.values(alt);
+  for (let i = 0; i < altVals.length; i += SPARK_BATCH) Object.assign(bySym, await sparkHistory(altVals.slice(i, i + SPARK_BATCH), diag));
+  const series = {};
+  for (const k of all) {
+    const pts = bySym[symOf[k]] || (alt[k] && bySym[alt[k]]);
+    if (pts) series[k] = pts.filter(([d]) => d >= from);
+  }
+  const body = { series, diag: diag.slice(0, 5) };
+  if (Object.keys(series).length) {
+    try { await caches.default.put(cacheKey, new Response(JSON.stringify(body), { headers: { "Cache-Control": `max-age=${HISTORY_TTL}` } })); } catch {}
+  }
+  return json(body);
+}
+
 // ---------- storage ----------
 async function readJSON(env, key, fallback) {
   try {
@@ -300,6 +373,7 @@ export async function onRequest({ request, env }) {
     }
     if (route === "quotes" && m === "GET") return handleQuotes(url, env);
     if (route === "lookup" && m === "GET") return handleLookup(url, env);
+    if (route === "prices" && m === "GET") return handlePrices(url, env);
     if (route === "snapshot" && m === "POST") return handleSnapshot(request, env);
     return json({ error: "not found" }, 404);
   } catch (e) {
