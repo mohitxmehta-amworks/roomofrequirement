@@ -314,6 +314,7 @@ label.f small{font-weight:400;color:var(--slate)}
           <button type="button" data-s="Sell" aria-pressed="false">Sells</button>
         </div>
         <input class="search" id="tq" type="search" placeholder="Search" aria-label="Search orders">
+        <button class="btn" type="button" id="add-order">Add order</button>
       </div>
     </div>
     <div class="months">
@@ -359,7 +360,7 @@ label.f small{font-weight:400;color:var(--slate)}
   <section class="card" id="data" aria-labelledby="data-h">
     <div class="card-h"><div><h2 id="data-h">Your data</h2><p class="note">Stored privately on your Cloudflare account, never in the website's code.</p></div></div>
     <div class="tools">
-      <button class="btn" type="button" id="imp-csv">Import broker CSV (holdings or order book)</button>
+      <button class="btn" type="button" id="imp-csv">Import broker CSV (holdings, order book or IBKR)</button>
       <button class="btn" type="button" id="imp-json">Import backup file</button>
       <button class="btn" type="button" id="exp-json">Download backup</button>
       <input type="file" id="file" accept=".csv,.json,text/csv,application/json" hidden>
@@ -422,6 +423,25 @@ label.f small{font-weight:400;color:var(--slate)}
   <p class="msg" id="db-msg" role="alert"></p>
   <div class="dlg-actions">
     <button class="btn danger" type="button" id="db-remove">Remove</button>
+    <div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
+  </div>
+</form></dialog>
+
+<dialog id="dlg-order"><form method="dialog" id="f-order">
+  <h3 id="do-title">Add order</h3>
+  <div class="fields">
+    <label class="f">Date<input id="do-date" type="date" required></label>
+    <label class="f">Order<select id="do-side"><option>Buy</option><option>Sell</option></select></label>
+    <label class="f">Ticker<input id="do-tk" autocomplete="off" required></label>
+    <label class="f">Exchange<select id="do-ex"><option>NSE</option><option>BSE</option><option>NASDAQ</option><option>NYSE</option></select></label>
+    <label class="f">Quantity<input id="do-qty" type="number" min="0" step="any" inputmode="decimal" required></label>
+    <label class="f"><span>Price <small class="do-cur">(₹)</small></span><input id="do-price" type="number" min="0" step="any" inputmode="decimal" required></label>
+    <label class="f"><span>Charges <small class="do-cur">(₹)</small></span><input id="do-chg" type="number" min="0" step="any" inputmode="decimal"></label>
+  </div>
+  <p class="muted" style="font-size:13px">For orders not in a broker file yet. If a file you import later has the same order, it replaces this one.</p>
+  <p class="msg" id="do-msg" role="alert"></p>
+  <div class="dlg-actions">
+    <button class="btn danger" type="button" id="do-remove">Remove</button>
     <div><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div>
   </div>
 </form></dialog>
@@ -686,7 +706,7 @@ function renderTrades() {
       <span class="val num">${compact(o.Buy)}${o.Sell ? `<small>sold ${compact(o.Sell)}</small>` : ''}</span></div>`).join('');
   const shown = tradesAll ? rows : rows.slice(0, 15);
   $('trade-body').innerHTML = shown.length ? shown.map((r) => `
-    <tr><td><span class="nm">${esc(r.ticker)}</span><span class="tk">${esc(r.exchange)}</span></td>
+    <tr${r.id.startsWith('mn:') ? ` tabindex="0" data-tid="${esc(r.id)}"` : ''}><td><span class="nm">${esc(r.ticker)}</span><span class="tk">${esc(r.exchange)}${r.id.startsWith('mn:') ? ' · added by hand' : ''}</span></td>
       <td class="num">${fmtDay(r.date)}</td>
       <td><span class="side ${r.side}">${r.side}</span></td>
       <td class="num hide-sm">${inr0.format(r.qty)}</td>
@@ -1036,9 +1056,59 @@ function importOrderBook(name, rows) {
       charges: n(r['brokerage incl. taxes'] || r['total charges'] || r['charges']) };
   }).filter(Boolean);
   if (!trades.length) throw new Error('No orders with Date, Stock, Action, Qty and Price found.');
+  importTrades(name, trades, {});
+}
+
+// Interactive Brokers "Transaction History" CSV: sections of rows, the first two cells naming
+// the section and whether the row is a Header or Data.
+function importIbkr(name, text) {
+  const rows = csvParse(text);
+  const field = (sec, f) => { const r = rows.find((x) => x[0] === sec && x[1] === 'Data' && x[2] === f); return r ? r[3] : ''; };
+  const head = rows.find((r) => r[0] === 'Transaction History' && r[1] === 'Header');
+  if (!head) throw new Error('No Transaction History section found.');
+  const col = Object.fromEntries(head.slice(2).map((h, i) => [h.trim().toLowerCase(), i + 2]));
+  const get = (r, k) => (r[col[k]] || '').trim();
+  const seen = {};
+  const trades = rows.filter((r) => r[0] === 'Transaction History' && r[1] === 'Data').map((r) => {
+    const type = get(r, 'transaction type');
+    const side = /^buy/i.test(type) ? 'Buy' : /^sell/i.test(type) ? 'Sell' : null;
+    const ticker = get(r, 'symbol').toUpperCase().replace(/[^A-Z0-9.&_-]/g, '');
+    const date = parseDay(get(r, 'date'));
+    if (!side || !ticker || !date) return null;
+    const qty = Math.abs(n(get(r, 'quantity').replace('-', ''))), price = n(get(r, 'price'));
+    const h = state.holdings.find((x) => MARKET(x.exchange) === 'US' && x.ticker === ticker);
+    const base = `ib:${date}:${ticker}:${side}:${qty}:${price}`.slice(0, 36);
+    seen[base] = (seen[base] || 0) + 1;
+    return { id: seen[base] > 1 ? `${base}#${seen[base]}` : base, date, exchange: h ? h.exchange : 'NASDAQ', ticker, side, qty, price, charges: Math.abs(n(get(r, 'commission').replace('-', ''))) };
+  }).filter(Boolean);
+  if (!trades.length) throw new Error('No buys or sells in the Transaction History section.');
+  // Shares you hold that the statement doesn't explain. If the account started the period with no
+  // cash, there was nothing before it, so those shares came after the statement ends.
+  const period = field('Statement', 'Period'), end = period.includes(' - ') ? new Date(Date.parse(period.split(' - ')[1])) : null;
+  const after = end && !isNaN(end) ? istDate(new Date(end.getTime() + 864e5 + 12 * 36e5)) : '';
+  const fresh = Number(field('Summary', 'Starting Cash')) === 0;
+  const notes = [], since = [];
+  for (const h of state.holdings.filter((x) => MARKET(x.exchange) === 'US' && x.qty > 0)) {
+    const all = state.trades.filter((t) => t.ticker === h.ticker && MARKET(t.exchange) === 'US' && !trades.some((x) => x.id === t.id)).concat(trades.filter((t) => t.ticker === h.ticker));
+    const net = all.reduce((s, t) => s + (t.side === 'Buy' ? t.qty : -t.qty), 0);
+    if (!all.length) continue;
+    const gap = h.qty - net;
+    if (gap > 1e-9) {
+      const when = fresh && after && !h.since ? after : '';
+      if (when) since.push({ id: h.id, since: when });
+      notes.push(`<li><b>${esc(h.ticker)}</b>: your orders explain ${inr0.format(net)} of ${inr0.format(h.qty)} shares. ${when ? `The account started with no cash, so the other ${inr0.format(gap)} are counted from ${fmtDay(when)}, the day after this statement ends.` : `The other ${inr0.format(gap)} are counted from ${h.since ? fmtDay(h.since) : 'the start of your history'}; set \u201cHeld since\u201d on the holding to change that.`}</li>`);
+    } else notes.push(`<li><b>${esc(h.ticker)}</b>: all ${inr0.format(h.qty)} shares matched to orders.</li>`);
+  }
+  importTrades(name, trades, { title: 'Import IBKR statement', extra: notes.length ? `<p style="margin-top:8px">Against your US holdings:</p><ul>${notes.join('')}</ul>` : '', since });
+}
+
+function importTrades(name, trades, opt) {
+  const sig = (t) => [t.date, MARKET(t.exchange), t.ticker, t.side, +t.qty, Math.round(t.price * 100)].join('|');
+  const manual = new Map(state.trades.filter((t) => t.id.startsWith('mn:')).map((t) => [sig(t), t]));
   const have = new Set(state.trades.map((t) => t.id));
   const fresh = trades.filter((t) => !have.has(t.id));
-  const allTrades = state.trades.concat(fresh);
+  const replaced = fresh.filter((t) => manual.has(sig(t))).map((t) => manual.get(sig(t)));
+  const allTrades = state.trades.filter((t) => !replaced.includes(t)).concat(fresh);
   const haveBooked = new Set(state.booked.map((b) => b.id));
   // One booked row per stock per day: orders that fill in pieces become a single sale.
   const bkId = (t) => `bk:${t.ticker}:${t.date}`.slice(0, 40);
@@ -1053,17 +1123,19 @@ function importOrderBook(name, rows) {
   }).sort((a, b) => b.entry.date.localeCompare(a.entry.date));
   const soldTickers = new Set(newBooked.map((b) => b.entry.ticker));
   const dropStatements = state.booked.filter((b) => b.source === 'statement' && soldTickers.has(b.ticker));
-  const val = (side) => fresh.filter((t) => t.side === side).reduce((s, t) => s + t.qty * t.price, 0);
+  const val = (side) => fresh.filter((t) => t.side === side).reduce((s, t) => s + t.qty * t.price * (MARKET(t.exchange) === 'US' ? (fx ? fx.rate : 0) : 1), 0);
   const dates = trades.map((t) => t.date).sort();
   const line = (b) => { const e = b.entry; const pl = e.buyAvg != null ? (e.sellPrice - e.buyAvg) * e.qty - e.charges : null;
     return `<li><b>${esc(e.ticker)}</b>: ${inr0.format(e.qty)} sold ${fmtDay(e.date)} at ${priceFmt(e.exchange, e.sellPrice)}. ${pl != null ? `Cost from your ${b.how} (${priceFmt(e.exchange, e.buyAvg)}), so <span class="${tone(pl)}">${srs(pl)}</span>.` : '<span class="need">Buy price needed</span> (bought before the history starts, or an IPO allotment).'}</li>`; };
-  previewImport('Import order book', `<p>${esc(name)}: ${trades.length} orders, ${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}.</p>
-    <ul><li>${fresh.length} new${trades.length - fresh.length ? `, ${trades.length - fresh.length} already here and skipped` : ''}</li>
+  previewImport(opt.title || 'Import order book', `<p>${esc(name)}: ${trades.length} orders, ${fmtDay(dates[0])} to ${fmtDay(dates[dates.length - 1])}.</p>
+    <ul><li>${fresh.length} new${trades.length - fresh.length ? `, ${trades.length - fresh.length} already here and skipped` : ''}${replaced.length ? `; ${replaced.length} replace${replaced.length === 1 ? 's an order' : ' orders'} you added by hand` : ''}</li>
     ${fresh.length ? `<li>Bought ${rs(val('Buy'))}, sold ${rs(val('Sell'))}</li>` : ''}</ul>
     ${newBooked.length ? `<p style="margin-top:8px">Sales to book:</p><ul>${newBooked.map(line).join('')}</ul>` : ''}
     ${dropStatements.length ? `<p class="muted" style="margin-top:8px">Replaces the statement figure for ${dropStatements.map((b) => esc(b.ticker)).join(', ')} so it isn’t counted twice.</p>` : ''}
-    <p class="muted" style="margin-top:8px">Holdings aren’t changed. Your holdings CSV stays the source for what you own.</p>`,
+    ${opt.extra || ''}
+    <p class="muted" style="margin-top:8px">Holdings aren’t changed. Your holdings file stays the source for what you own.</p>`,
     () => { state.trades = allTrades; state.booked = state.booked.filter((b) => !dropStatements.includes(b)).concat(newBooked.map((b) => b.entry));
+      for (const u of opt.since || []) { const h = state.holdings.find((x) => x.id === u.id); if (h && !h.since) h.since = u.since; }
       render(); save(`Added ${fresh.length} orders`); });
 }
 function previewImport(title, html, apply) { $('di-title').textContent = title; $('di-body').innerHTML = html; pendingImport = apply; $('dlg-import').showModal(); }
@@ -1082,6 +1154,7 @@ $('file').addEventListener('change', async () => {
           if (Array.isArray(d.history)) for (const h of d.history) await api('/snapshot', { method: 'POST', body: JSON.stringify(h) }).catch(() => {});
           const s = await api('/state'); history = s.history; toast('Imported'); loadQuotes(); });
     } else {
+      if (/^\uFEFF?"?(Statement|Transaction History)"?,"?Header/m.test(text)) { importIbkr(f.name, text); return; }
       const parsed = csvRows(text);
       if (parsed.head.some((h) => h.startsWith('order ref')) || (parsed.head.includes('action') && parsed.head.includes('price'))) { importOrderBook(f.name, parsed.rows); return; }
       const rows = parsed.rows.map((r) => ({ ticker: (r['symbol'] || '').toUpperCase(), qty: n(r['qty']), avg: n(r['avg.price'] || r['avg price'] || r['avg. price']),
@@ -1135,6 +1208,33 @@ segs('market', 'm', (v) => (market = v));
 segs('tside', 's', (v) => (tradeSide = v));
 $('tq').addEventListener('input', (e) => { tradeQuery = e.target.value.trim().toLowerCase(); renderTrades(); });
 $('trades-more').addEventListener('click', () => { tradesAll = !tradesAll; renderTrades(); });
+let editingOrder = null;
+const orderCur = () => document.querySelectorAll('.do-cur').forEach((e) => (e.textContent = `(${CUR($('do-ex').value)})`));
+function openOrder(id) {
+  const t = id ? state.trades.find((x) => x.id === id) : null; editingOrder = id;
+  $('do-title').textContent = t ? `Order: ${t.ticker}` : 'Add order';
+  $('do-date').value = t ? t.date : istDate(); $('do-side').value = t ? t.side : 'Buy'; $('do-tk').value = t ? t.ticker : '';
+  $('do-ex').value = t ? t.exchange : 'NSE'; $('do-qty').value = t ? t.qty : ''; $('do-price').value = t ? t.price : ''; $('do-chg').value = t && t.charges ? t.charges : '';
+  $('do-msg').textContent = ''; $('do-remove').hidden = !t; orderCur(); $('dlg-order').showModal();
+}
+$('do-ex').addEventListener('change', orderCur);
+$('add-order').addEventListener('click', () => openOrder(null));
+$('trade-body').addEventListener('click', rowOpen('tr[data-tid]', (tr) => openOrder(tr.dataset.tid)));
+$('trade-body').addEventListener('keydown', rowOpen('tr[data-tid]', (tr) => openOrder(tr.dataset.tid)));
+$('f-order').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const tk = $('do-tk').value.trim().toUpperCase().replace(/[^A-Z0-9.&_-]/g, ''), qty = +$('do-qty').value, price = +$('do-price').value;
+  if (!tk || !$('do-date').value || !(qty > 0) || !(price > 0)) { $('do-msg').textContent = 'Add the date, ticker, quantity and price.'; return; }
+  const t = { id: editingOrder || 'mn:' + crypto.randomUUID().slice(0, 30), date: $('do-date').value, exchange: $('do-ex').value, ticker: tk, side: $('do-side').value, qty, price, charges: +$('do-chg').value || 0 };
+  state.trades = state.trades.filter((x) => x.id !== editingOrder).concat(t);
+  if (t.side === 'Sell') {
+    const id = `bk:${t.ticker}:${t.date}`.slice(0, 40);
+    if (!state.booked.some((b) => b.id === id)) { const c = costFor(t, state.trades);
+      state.booked.push({ id, exchange: t.exchange, ticker: t.ticker, date: t.date, qty: t.qty, sellPrice: t.price, buyAvg: c ? Math.round(c.avg * 100) / 100 : null, charges: t.charges, amount: null, source: 'trade', note: '' }); }
+  }
+  $('dlg-order').close(); render(); save(editingOrder ? 'Order saved' : `Added ${t.side.toLowerCase()} of ${tk}`);
+});
+$('do-remove').addEventListener('click', () => { state.trades = state.trades.filter((x) => x.id !== editingOrder); $('dlg-order').close(); render(); save('Order removed'); });
 $('add-booked').addEventListener('click', () => openBooked(null));
 $('booked-body').addEventListener('click', rowOpen('tr[data-bid]', (tr) => openBooked(tr.dataset.bid)));
 $('booked-body').addEventListener('keydown', rowOpen('tr[data-bid]', (tr) => openBooked(tr.dataset.bid)));
